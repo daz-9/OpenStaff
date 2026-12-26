@@ -1,5 +1,8 @@
 package dev.daz.pianotrainer.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -197,25 +200,35 @@ internal fun PracticeTopBar(
                         Text("▶", color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
+                val playCorner by animateDpAsState(
+                    targetValue = if (isTempoPlaying) 12.dp else 24.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "playCorner",
+                )
                 FilterChip(
                     selected = isTempoPlaying,
                     onClick = onTogglePlay,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(playCorner),
                     label = {
                         Text(
                             if (isTempoPlaying) "■ Stop" else "Play",
-                            color = if (isTempoPlaying) Color(0xFFFF8F8F) else Color(0xFF7CD49B),
+                            color = if (isTempoPlaying) MaterialTheme.colorScheme.error else Color(0xFF5BD187),
                         )
                     },
+                )
+                val recCorner by animateDpAsState(
+                    targetValue = if (isRecording) 12.dp else 24.dp,
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    label = "recCorner",
                 )
                 FilterChip(
                     selected = isRecording,
                     onClick = onToggleRecord,
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(recCorner),
                     label = {
                         Text(
                             if (isRecording) "● ${formatDuration(recordingElapsedSec)}" else "● Rec",
-                            color = if (isRecording) Color(0xFFFF8F8F) else Color(0xFFD6DAE2),
+                            color = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )
                     },
                 )
@@ -261,17 +274,18 @@ internal fun PracticeTempoBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF161A22))
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Button(
             onClick = onToggleTempoPlaying,
+            shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF5BA4FC),
-                contentColor = Color(0xFF07111C),
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
             Text(if (isTempoPlaying) "Pause" else "Play")
@@ -305,19 +319,19 @@ internal fun PracticeTempoBar(
             modifier = Modifier
                 .size(12.dp)
                 .clip(CircleShape)
-                .background(if (beatPulseOn) Color(0xFF5BD187) else Color(0xFF2B3240)),
+                .background(if (beatPulseOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Text(
             text = "Speed: $tempoPercent% (${(initialBpm * tempoPercent / 100.0).toInt()} BPM)",
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFD6DAE2),
+            color = MaterialTheme.colorScheme.onSurface,
         )
         if (rhythmSummary.sampleCount > 0) {
             Text(
                 text = rhythmSummary.formatCompact(),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = Color(0xFF8CC0FF),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
         if (durationTrackingEnabled && durationSummary.sampleCount > 0) {
@@ -325,7 +339,7 @@ internal fun PracticeTempoBar(
                 text = durationSummary.formatCompact(),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = Color(0xFF9BE7B7),
+                color = MaterialTheme.colorScheme.tertiary,
             )
         }
         val tempoSliderState = remember {
@@ -352,7 +366,7 @@ internal fun PracticeTempoBar(
             Text(
                 text = "✕",
                 style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFF9AA3B2),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -427,13 +441,8 @@ internal fun SustainPedalIndicator(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(
-                    if (pedalActive) Color(0xFF5BA4FC).copy(alpha = 0.22f)
-                    else Color(0xFF1F2530),
-                )
-                .border(
-                    1.dp,
-                    if (pedalActive) Color(0xFF5BA4FC) else Color(0xFF343C4A),
-                    RoundedCornerShape(50),
+                    if (pedalActive) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
                 .padding(horizontal = 10.dp, vertical = 2.dp),
         ) {
@@ -441,7 +450,7 @@ internal fun SustainPedalIndicator(
                 text = "Ped.",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (pedalActive) Color(0xFF8CC0FF) else Color(0xFF7F8898),
+                color = if (pedalActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         LinearProgressIndicator(
@@ -450,8 +459,8 @@ internal fun SustainPedalIndicator(
                 .width(96.dp)
                 .height(6.dp)
                 .clip(RoundedCornerShape(3.dp)),
-            color = Color(0xFF5BA4FC),
-            trackColor = Color(0xFF2A303C),
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
     }
 }
@@ -466,16 +475,16 @@ internal fun EditFingeringDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         title = { Text("Edit Fingering · ${MidiConstants.noteName(note.pitch)}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Tip: Long-press any note on the sheet to set or clear its finger number.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9AA3B2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),

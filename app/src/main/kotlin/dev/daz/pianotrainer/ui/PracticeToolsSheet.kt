@@ -60,8 +60,8 @@ fun PracticeToolsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF161920),
-        contentColor = Color(0xFFF0F2F5),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -75,7 +75,7 @@ fun PracticeToolsSheet(
                 text = "Practice Controls",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFF0F2F5),
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             // Hands
@@ -83,7 +83,7 @@ fun PracticeToolsSheet(
                 Text(
                     text = "Hands",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFF8CC0FF),
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (option in PracticeHandFilter.entries) {
@@ -106,7 +106,7 @@ fun PracticeToolsSheet(
                 Text(
                     text = "Pacing Mode",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFF8CC0FF),
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -127,7 +127,7 @@ fun PracticeToolsSheet(
                 Text(
                     text = "Display",
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFF8CC0FF),
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -153,7 +153,7 @@ fun PracticeToolsSheet(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF262B36))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // Quick navigation into dedicated submenus
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,8 +203,8 @@ private fun ToolRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF202530))
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -214,18 +214,18 @@ private fun ToolRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color(0xFFF0F2F5),
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF9AA3B2),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
             text = "›",
             style = MaterialTheme.typography.titleLarge,
-            color = Color(0xFF7CB7FF),
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

@@ -108,13 +108,11 @@ internal fun FolderCard(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 if (isDropTarget) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant,
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
             )
-            .border(
-                width = if (isDropTarget) 2.5.dp else 1.dp,
-                color = if (isDropTarget) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(24.dp),
+            .then(
+                if (isDropTarget) Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
+                else Modifier,
             )
             .clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -182,7 +180,7 @@ internal fun FolderCard(
         Text(
             text = "Open folder →",
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFFE3BA68),
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
@@ -206,8 +204,7 @@ internal fun ScoreCard(
             .height(148.dp)
             .graphicsLayer { alpha = if (isDragging) 0.45f else 1f }
             .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
