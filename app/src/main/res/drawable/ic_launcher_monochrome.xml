@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Five staff lines clipped around the open notehead for crisp Android 13+ themed tinting -->
+    <path
+        android:strokeColor="#000000"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M24,39 L84,39 M24,46.5 L38,46.5 M70,46.5 L84,46.5 M24,54 L36,54 M72,54 L84,54 M24,61.5 L38,61.5 M70,61.5 L84,61.5 M24,69 L84,69" />
+
+    <!-- Bold open (hollow) notehead -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-14">
+        <path
+            android:strokeColor="#000000"
+            android:strokeWidth="5.6"
+            android:fillColor="#00000000"
+            android:pathData="M54,43.5 A13.2,10.5 0,1 0,54 64.5 A13.2,10.5 0,1 0,54 43.5 Z" />
+    </group>
+</vector>
