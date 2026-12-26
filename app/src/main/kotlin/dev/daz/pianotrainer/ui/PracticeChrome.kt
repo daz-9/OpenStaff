@@ -565,7 +565,6 @@ internal fun QuickPracticeSettingsDialog(
     onToggleAutoFingering: () -> Unit,
     onStartLoopSelection: () -> Unit,
     onResetToBeginning: () -> Unit,
-    onOpenGlobalSettings: () -> Unit,
     onOpenFullTools: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -575,23 +574,11 @@ internal fun QuickPracticeSettingsDialog(
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "Quick Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                SettingsGearButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenGlobalSettings()
-                    },
-                )
-            }
+            Text(
+                text = "Quick Settings",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

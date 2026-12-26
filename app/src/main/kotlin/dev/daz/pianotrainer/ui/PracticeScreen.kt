@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -552,7 +554,6 @@ fun PracticeScreen(
                 engine.reset()
                 snapshot = engine.snapshot()
             },
-            onOpenGlobalSettings = onOpenGlobalSettings,
             onOpenFullTools = { showToolsSheet = true },
             onDismiss = { showQuickSettings = false },
         )
@@ -595,7 +596,6 @@ fun PracticeScreen(
                 }
                 showRecordingsSheet = true
             },
-            onOpenGlobalSettings = onOpenGlobalSettings,
             onReset = {
                 engine.reset()
                 snapshot = engine.snapshot()
