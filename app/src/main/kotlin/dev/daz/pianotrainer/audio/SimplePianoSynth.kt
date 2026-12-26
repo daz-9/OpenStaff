@@ -19,6 +19,7 @@ import kotlin.math.tanh
  */
 enum class InstrumentFamily(val displayName: String) {
     PIANO("Acoustic Piano"),
+    ELECTRIC_PIANO("Electric Piano"),
     ORGAN("Organ"),
 }
 
@@ -34,6 +35,8 @@ enum class PianoVoice(
     PF_SALAMANDER("Salamander", "pfsynth 64-partial physical model", InstrumentFamily.PIANO),
     GRAND("Grand", "Additive stiff-string piano", InstrumentFamily.PIANO),
     FELT("Felt", "Soft muted hammer piano", InstrumentFamily.PIANO),
+    RHODES_EP("Rhodes EP", "mda EPiano 3-layer samples + autopan", InstrumentFamily.ELECTRIC_PIANO),
+    FM_EPIANO("DX7 FM EP", "4-op 80s FM bell electric piano", InstrumentFamily.ELECTRIC_PIANO),
     ORGAN_PIPE("Pipe Organ", "Cathedral Principal chorus + chiff", InstrumentFamily.ORGAN),
     ORGAN_TONEWHEEL("Tonewheel B3", "9-drawbar Hammond + rotary", InstrumentFamily.ORGAN),
     ;
@@ -432,6 +435,8 @@ class SimplePianoSynth(
         PianoVoice.PF_SALAMANDER -> "pf_salamander"
         PianoVoice.GRAND -> "additive_grand"
         PianoVoice.FELT -> "additive_felt"
+        PianoVoice.RHODES_EP -> "mda_epiano"
+        PianoVoice.FM_EPIANO -> "fm_epiano"
         PianoVoice.ORGAN_PIPE -> "organ_pipe"
         PianoVoice.ORGAN_TONEWHEEL -> "organ_tonewheel"
     }
@@ -449,6 +454,12 @@ class SimplePianoSynth(
         }
         PianoVoice.GRAND -> PianoSynthCore(sampleRate = sr, voice = PianoVoice.GRAND)
         PianoVoice.FELT -> PianoSynthCore(sampleRate = sr, voice = PianoVoice.FELT)
+        PianoVoice.RHODES_EP -> {
+            val waves = loadMdaEPianoWaves(context)
+            if (waves != null) MdaEPianoEngine(rawWaves = waves, sampleRate = sr)
+            else FmEPianoEngine(sampleRate = sr)
+        }
+        PianoVoice.FM_EPIANO -> FmEPianoEngine(sampleRate = sr)
         PianoVoice.ORGAN_PIPE -> OrganEngine(sampleRate = sr, mode = OrganEngine.Mode.PIPE)
         PianoVoice.ORGAN_TONEWHEEL -> OrganEngine(sampleRate = sr, mode = OrganEngine.Mode.TONEWHEEL)
     }
@@ -655,6 +666,9 @@ class SimplePianoSynth(
         private var cachedMdaWaves: ShortArray? = null
 
         @Volatile
+        private var cachedMdaEPianoWaves: ShortArray? = null
+
+        @Volatile
         private var cachedPfPatch: PfPartialEngine.Patch? = null
 
         private fun loadMdaWaves(context: Context?): ShortArray? {
@@ -665,6 +679,18 @@ class SimplePianoSynth(
                     appCtx.assets.open(MdaPianoEngine.ASSET_PATH).use { it.readBytes() }
                 }.mapCatching { MdaPianoEngine.decodePcmBytes(it) }.getOrNull()?.also {
                     cachedMdaWaves = it
+                }
+            }
+        }
+
+        private fun loadMdaEPianoWaves(context: Context?): ShortArray? {
+            cachedMdaEPianoWaves?.let { return it }
+            val appCtx = context?.applicationContext ?: return null
+            return synchronized(this) {
+                cachedMdaEPianoWaves ?: runCatching {
+                    appCtx.assets.open(MdaEPianoEngine.ASSET_PATH).use { it.readBytes() }
+                }.mapCatching { MdaEPianoEngine.decodePcmBytes(it) }.getOrNull()?.also {
+                    cachedMdaEPianoWaves = it
                 }
             }
         }

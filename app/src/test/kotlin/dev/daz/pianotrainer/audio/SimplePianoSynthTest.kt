@@ -203,6 +203,42 @@ class SimplePianoSynthTest {
     }
 
     @Test
+    fun mdaEPianoAndFmEPianoRenderStereoAudioWithSustain() {
+        val assetFile = findSynthAsset("mda_epiano.pcm")
+        val waves = MdaEPianoEngine.decodePcmBytes(assetFile.readBytes())
+        assertEquals(422418, waves.size)
+
+        val rhodes = MdaEPianoEngine(rawWaves = waves, sampleRate = 44100)
+        val dx7 = FmEPianoEngine(sampleRate = 44100)
+        val rL = FloatArray(1024); val rR = FloatArray(1024)
+        val fL = FloatArray(1024); val fR = FloatArray(1024)
+
+        rhodes.setSustainPedal(true)
+        dx7.setSustainPedal(true)
+        listOf(48, 60, 64, 67, 71).forEach {
+            rhodes.noteOn(it, 100)
+            dx7.noteOn(it, 100)
+        }
+        assertTrue(rhodes.renderStereo(rL, rR))
+        assertTrue(dx7.renderStereo(fL, fR))
+        assertTrue(rL.all { it.isFinite() } && rR.all { it.isFinite() })
+        assertTrue(fL.all { it.isFinite() } && fR.all { it.isFinite() })
+        assertTrue("Expected audible Rhodes EP output", rL.any { abs(it) > 0.01f })
+        assertTrue("Expected audible DX7 FM EP output", fL.any { abs(it) > 0.01f })
+
+        dx7.noteOff(60)
+        assertEquals(5, dx7.activeVoiceCount())
+        rhodes.setSustainPedal(false); rhodes.allNotesOff()
+        dx7.setSustainPedal(false); dx7.allNotesOff()
+        repeat(60) {
+            rhodes.renderStereo(rL, rR)
+            dx7.renderStereo(fL, fR)
+        }
+        assertEquals(0, rhodes.activeVoiceCount())
+        assertEquals(0, dx7.activeVoiceCount())
+    }
+
+    @Test
     fun organEnginesRenderDistinctPipeAndTonewheelAudioWithSustain() {
         val pipe = OrganEngine(sampleRate = 44100, mode = OrganEngine.Mode.PIPE)
         val b3 = OrganEngine(sampleRate = 44100, mode = OrganEngine.Mode.TONEWHEEL)

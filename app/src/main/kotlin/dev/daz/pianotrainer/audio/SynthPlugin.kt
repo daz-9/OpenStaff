@@ -74,6 +74,11 @@ object SynthRegistry {
             create = { sr -> PianoSynthCore(sampleRate = sr, voice = PianoVoice.FELT) },
         ),
         SynthEngineEntry(
+            id = "fm_epiano",
+            displayName = "DX7 FM EP",
+            create = { sr -> FmEPianoEngine(sampleRate = sr) },
+        ),
+        SynthEngineEntry(
             id = "organ_pipe",
             displayName = "Pipe Organ",
             create = { sr -> OrganEngine(sampleRate = sr, mode = OrganEngine.Mode.PIPE) },

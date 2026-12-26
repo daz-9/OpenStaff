@@ -1,6 +1,6 @@
 Third-party synth assets and DSP ports in app/src/main/assets/synth/ and audio/:
 
-1. mda Piano (mda_piano.pcm, MdaPianoEngine.kt)
+1. mda Piano & mda EPiano (mda_piano.pcm, mda_epiano.pcm, MdaPianoEngine.kt, MdaEPianoEngine.kt)
    MIT License
    Copyright (c) 2008 Paul Kellett
    Copyright (c) 2021-2025 M.I. Hollemans (JUCE port: https://github.com/hollance/mda-plugins-juce)
