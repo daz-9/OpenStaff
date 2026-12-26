@@ -1,16 +1,21 @@
 package dev.daz.pianotrainer.ui
 
+import android.graphics.Paint
+import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.midi.MidiConstants
 
@@ -20,9 +25,11 @@ private val BlackKeyDefault = Color(0xFF1B1E24)
 private val ExpectedKey = Color(0xFF5BA4FC)
 private val CorrectKey = Color(0xFF5BD187)
 private val WrongKey = Color(0xFFE86C6C)
+private val OctaveLabelMuted = Color(0xFF6B7485)
 
 /**
- * Full 88-key piano visualizer (A0 = MIDI 21 to C8 = MIDI 108) with optional expected/wrong feedback.
+ * Full 88-key piano visualizer (A0 = MIDI 21 to C8 = MIDI 108) with optional expected/wrong feedback
+ * and subtle C1–C8 octave labels for instant keyboard orientation.
  */
 @Composable
 fun PianoKeyboardView(
@@ -31,6 +38,13 @@ fun PianoKeyboardView(
     expectedNotes: Set<Int> = emptySet(),
     wrongNotes: Set<Int> = emptySet(),
 ) {
+    val labelPaint = remember {
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+    }
+
     Canvas(
         modifier = modifier
             .fillMaxWidth()
@@ -42,6 +56,7 @@ fun PianoKeyboardView(
         val whiteKeyHeight = size.height
         val blackKeyWidth = whiteKeyWidth * 0.62f
         val blackKeyHeight = whiteKeyHeight * 0.61f
+        labelPaint.textSize = (whiteKeyWidth * 0.44f).coerceIn(14f, 22f)
 
         val whiteKeyX = HashMap<Int, Float>(whiteKeyCount)
         var currentWhiteIndex = 0
@@ -77,12 +92,20 @@ fun PianoKeyboardView(
                     style = Stroke(width = 1f),
                 )
 
-                // Subtle marker dot on Middle C (C4 = MIDI 60).
-                if (note == 60) {
-                    drawCircle(
-                        color = if (velocity != null || note in expectedNotes) Color.White else ExpectedKey,
-                        radius = (whiteKeyWidth * 0.16f).coerceAtLeast(3f),
-                        center = Offset(x + whiteKeyWidth / 2f, whiteKeyHeight - 14f),
+                // Subtle C2–C7 octave labels (with C4 accented in blue) for quick orientation.
+                if (note % 12 == 0 && note in 36..96) {
+                    val octave = (note / 12) - 1
+                    val highlighted = velocity != null || note in expectedNotes || note in wrongNotes
+                    labelPaint.color = when {
+                        highlighted -> Color.White.toArgb()
+                        note == 60 -> ExpectedKey.toArgb()
+                        else -> OctaveLabelMuted.toArgb()
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        "C$octave",
+                        x + whiteKeyWidth / 2f,
+                        whiteKeyHeight - 10f,
+                        labelPaint,
                     )
                 }
                 currentWhiteIndex++

@@ -35,6 +35,13 @@ internal fun DrawScope.drawSystemFrameAndClefs(
     hasBravura: Boolean,
     musicPaint: Paint,
 ) {
+    // Grand-staff curly brace connecting treble and bass staves on the left
+    drawGrandStaffBrace(
+        x = leftMargin - 4f,
+        topY = trebleTopY,
+        bottomY = bassTopY + staffHeight,
+        color = palette.barLine,
+    )
     drawLine(palette.barLine, Offset(leftMargin, trebleTopY), Offset(leftMargin, bassTopY + staffHeight), strokeWidth = 4.5f)
     drawLine(palette.barLine, Offset(rightMargin, trebleTopY), Offset(rightMargin, bassTopY + staffHeight), strokeWidth = 2.4f)
     for (line in 0..4) {
@@ -601,4 +608,25 @@ internal fun DrawScope.drawFlag(
         }
     }
     drawPath(path = path, color = color, style = Stroke(width = 2.8f))
+}
+
+internal fun DrawScope.drawGrandStaffBrace(
+    x: Float,
+    topY: Float,
+    bottomY: Float,
+    color: Color,
+) {
+    val midY = (topY + bottomY) * 0.5f
+    val h = (bottomY - topY).coerceAtLeast(1f)
+    val w = (h * 0.085f).coerceIn(11f, 20f)
+    // Classic filled calligraphic curly brace scaled cleanly to any system height.
+    val path = Path().apply {
+        moveTo(x, topY)
+        cubicTo(x - w * 1.15f, topY + h * 0.06f, x - w * 0.15f, midY - h * 0.08f, x - w * 1.15f, midY)
+        cubicTo(x - w * 0.15f, midY + h * 0.08f, x - w * 1.15f, bottomY - h * 0.06f, x, bottomY)
+        cubicTo(x - w * 0.85f, bottomY - h * 0.08f, x + w * 0.12f, midY + h * 0.09f, x - w * 0.78f, midY)
+        cubicTo(x + w * 0.12f, midY - h * 0.09f, x - w * 0.85f, topY + h * 0.08f, x, topY)
+        close()
+    }
+    drawPath(path = path, color = color)
 }

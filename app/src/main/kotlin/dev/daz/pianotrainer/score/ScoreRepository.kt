@@ -41,9 +41,10 @@ class ScoreRepository(context: Context) {
             .sortedByDescending { it.lastModified() }
             .mapNotNull { file ->
                 runCatching {
-                    val fallback = file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension)
+                    val rawFallback = file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension)
+                    val fallback = prettifyScoreTitle(rawFallback)
                     val score = parseFile(file, fallback)
-                    val displayTitle = prefs.loadTitleOverride(file.name) ?: score.title
+                    val displayTitle = prefs.loadTitleOverride(file.name) ?: prettifyScoreTitle(score.title)
                     score.copy(title = displayTitle).toEntry(
                         id = file.name,
                         fileName = file.name,
@@ -66,11 +67,11 @@ class ScoreRepository(context: Context) {
         val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: error("Could not read selected file")
         val ext = detectExtension(bytes, rawExt)
-        val score = parseBytes(bytes, ext, cleanBase)
+        val score = parseBytes(bytes, ext, prettifyScoreTitle(cleanBase))
 
         val uniqueFile = File(scoresDir, "${UUID.randomUUID().toString().take(8)}_$cleanBase.$ext")
         uniqueFile.writeBytes(bytes)
-        score.toEntry(id = uniqueFile.name, fileName = uniqueFile.name, isSample = false)
+        score.copy(title = prettifyScoreTitle(score.title)).toEntry(id = uniqueFile.name, fileName = uniqueFile.name, isSample = false)
     }
 
     fun loadScore(id: String): Score {
@@ -78,11 +79,11 @@ class ScoreRepository(context: Context) {
             SampleScoreFactory.buildOdeToJoy()
         } else {
             val file = File(scoresDir, id)
-            val fallback = file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension)
+            val fallback = prettifyScoreTitle(file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension))
             parseFile(file, fallback)
         }
         val override = prefs.loadTitleOverride(id)
-        return if (override != null) base.copy(title = override) else base
+        return if (override != null) base.copy(title = override) else base.copy(title = prettifyScoreTitle(base.title))
     }
 
     fun renameScore(id: String, newTitle: String) {
@@ -162,6 +163,26 @@ class ScoreRepository(context: Context) {
         fun formatKeySignature(sharpsFlats: Int, isMinor: Boolean): String {
             val idx = (sharpsFlats + 7).coerceIn(0, 14)
             return if (isMinor) MINOR_KEYS[idx] else MAJOR_KEYS[idx]
+        }
+
+        private val EXT_SUFFIX_REGEX = Regex("\\.(mid|midi|mxl|musicxml|xml|mscz|mscx)$", RegexOption.IGNORE_CASE)
+        private val SEPARATOR_REGEX = Regex("[_]+")
+        private val MULTISPACE_REGEX = Regex("\\s+")
+
+        /**
+         * Cleans raw imported filenames (e.g. `Fur_Elise__Easy_Ver__`, `waltz-in-a-minor.mxl`)
+         * into readable score titles without altering normal punctuated titles.
+         */
+        fun prettifyScoreTitle(raw: String): String {
+            val noExt = raw.trim().replace(EXT_SUFFIX_REGEX, "")
+            val hasRawSeparators = '_' in noExt || (' ' !in noExt && '-' in noExt)
+            val cleaned = if (hasRawSeparators) {
+                noExt.replace(SEPARATOR_REGEX, " ")
+                    .let { if (' ' !in noExt) it.replace('-', ' ') else it }
+            } else {
+                noExt
+            }
+            return cleaned.replace(MULTISPACE_REGEX, " ").trim().ifBlank { raw.trim().ifBlank { "Untitled Score" } }
         }
     }
 }

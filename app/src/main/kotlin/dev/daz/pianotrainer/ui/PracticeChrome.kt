@@ -1,6 +1,7 @@
 package dev.daz.pianotrainer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -146,31 +147,60 @@ internal fun PracticeTopBar(
                     Text("Cancel")
                 }
             } else {
-                OutlinedButton(onClick = onPreviousMeasure) {
-                    Text("◀")
-                }
-                FilterChip(
-                    selected = activeLoopRange != null,
-                    onClick = onStartLoopSelection,
-                    label = {
+                // Connected segmented pill: [ ◀ | Repeat | ▶ ]
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        onClick = onPreviousMeasure,
+                        shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
+                    ) {
+                        Text("◀", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(20.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    TextButton(
+                        onClick = onStartLoopSelection,
+                        shape = RoundedCornerShape(0.dp),
+                    ) {
                         Text(
-                            activeLoopRange?.let { r ->
+                            text = activeLoopRange?.let { r ->
                                 if (r.first == r.last) "Loop ${r.first}" else "Loop ${r.first}–${r.last}"
                             } ?: "Repeat",
+                            color = if (activeLoopRange != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (activeLoopRange != null) FontWeight.SemiBold else FontWeight.Normal,
                         )
-                    },
-                )
-                if (activeLoopRange != null) {
-                    TextButton(onClick = onClearLoop) {
-                        Text("×", color = Color(0xFFE09F9F))
                     }
-                }
-                OutlinedButton(onClick = onNextMeasure) {
-                    Text("▶")
+                    if (activeLoopRange != null) {
+                        TextButton(onClick = onClearLoop) {
+                            Text("×", color = Color(0xFFE09F9F))
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(20.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    TextButton(
+                        onClick = onNextMeasure,
+                        shape = RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50),
+                    ) {
+                        Text("▶", color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
                 FilterChip(
                     selected = isTempoPlaying,
                     onClick = onTogglePlay,
+                    shape = RoundedCornerShape(50),
                     label = {
                         Text(
                             if (isTempoPlaying) "■ Stop" else "Play",
@@ -181,6 +211,7 @@ internal fun PracticeTopBar(
                 FilterChip(
                     selected = isRecording,
                     onClick = onToggleRecord,
+                    shape = RoundedCornerShape(50),
                     label = {
                         Text(
                             if (isRecording) "● ${formatDuration(recordingElapsedSec)}" else "● Rec",
@@ -188,7 +219,10 @@ internal fun PracticeTopBar(
                         )
                     },
                 )
-                OutlinedButton(onClick = onOpenTools) {
+                OutlinedButton(
+                    onClick = onOpenTools,
+                    shape = RoundedCornerShape(50),
+                ) {
                     Text("Tools")
                 }
                 SettingsGearButton(onClick = onOpenGlobalSettings)
@@ -365,19 +399,36 @@ internal fun PracticeBottomReadout(
         }
 
         Spacer(modifier = Modifier.width(16.dp))
+        val pedalActive = sustainPedal >= 32
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Sustain $sustainPedal",
-                style = MaterialTheme.typography.labelMedium,
-                color = Color(0xFF9AA3B2),
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        if (pedalActive) Color(0xFF5BA4FC).copy(alpha = 0.22f)
+                        else Color(0xFF1F2530),
+                    )
+                    .border(
+                        1.dp,
+                        if (pedalActive) Color(0xFF5BA4FC) else Color(0xFF343C4A),
+                        RoundedCornerShape(50),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "Ped.",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (pedalActive) Color(0xFF8CC0FF) else Color(0xFF7F8898),
+                )
+            }
             LinearProgressIndicator(
                 progress = { sustainPedal / 127f },
                 modifier = Modifier
-                    .width(110.dp)
+                    .width(96.dp)
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
                 color = Color(0xFF5BA4FC),

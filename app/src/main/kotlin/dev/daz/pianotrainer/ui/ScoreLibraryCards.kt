@@ -103,8 +103,9 @@ internal fun FolderCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .height(148.dp)
             .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(
                 if (isDropTarget) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceVariant,
@@ -113,11 +114,11 @@ internal fun FolderCard(
                 width = if (isDropTarget) 2.5.dp else 1.dp,
                 color = if (isDropTarget) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(24.dp),
             )
             .clickable(onClick = onOpen)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -178,7 +179,6 @@ internal fun FolderCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = "Open folder →",
             style = MaterialTheme.typography.labelLarge,
@@ -203,13 +203,14 @@ internal fun ScoreCard(
     Column(
         modifier = dragModifier
             .fillMaxWidth()
+            .height(148.dp)
             .graphicsLayer { alpha = if (isDragging) 0.45f else 1f }
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(28.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
             .clickable(onClick = onOpen)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -262,31 +263,18 @@ internal fun ScoreCard(
         }
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MetaChip(entry.timeSig)
-            MetaChip(entry.keySig)
-            MetaChip("${entry.bpm} BPM")
-            MetaChip("${entry.noteCount} notes")
-        }
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Button(
-                onClick = onOpen,
-                shape = RoundedCornerShape(20.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Practice")
+                MetaChip(entry.timeSig)
+                MetaChip(entry.keySig)
+                MetaChip("${entry.bpm} BPM")
+                MetaChip("${entry.noteCount} notes")
             }
 
             if (entry.isSample) {
