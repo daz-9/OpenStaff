@@ -9,16 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.midi.MidiConnectionManager
@@ -177,218 +176,206 @@ class MainActivity : ComponentActivity() {
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    AnimatedContent(
-                        targetState = if (isInitialLoading) "splash" else activeScore?.first ?: "library",
-                        transitionSpec = {
-                            val openingScore = initialState == "library" && targetState != "library" && targetState != "splash"
-                            val returningToLibrary = targetState == "library" && initialState != "splash"
-                            when {
-                                // Tactile zoom-in / waterdrop bloom originating from the tapped score card
-                                openingScore -> {
-                                    (scaleIn(
-                                        initialScale = 0.28f,
-                                        transformOrigin = scoreOpenOrigin,
-                                        animationSpec = spring(
-                                            dampingRatio = 0.82f,
-                                            stiffness = 340f,
-                                        ),
-                                    ) + fadeIn(animationSpec = tween(110))) togetherWith
-                                        (scaleOut(
-                                            targetScale = 1.06f,
-                                            transformOrigin = scoreOpenOrigin,
-                                            animationSpec = tween(160),
-                                        ) + fadeOut(animationSpec = tween(130)))
-                                }
-                                // Snappy, near-instant return to the library
-                                returningToLibrary -> {
-                                    fadeIn(animationSpec = tween(55)) togetherWith
-                                        fadeOut(animationSpec = tween(65))
-                                }
-                                else -> {
-                                    fadeIn(animationSpec = tween(100)) togetherWith
-                                        fadeOut(animationSpec = tween(80))
-                                }
-                            }
-                        },
-                        label = "rootScreenTransition",
-                    ) { screenKey ->
-                        if (screenKey == "splash") {
-                            Surface(
+                    if (isInitialLoading) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            Column(
                                 modifier = Modifier.fillMaxSize(),
-                                color = MaterialTheme.colorScheme.background,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
                             ) {
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
-                                ) {
-                                    ContainedLoadingIndicator(modifier = Modifier.size(64.dp))
-                                    Text(
-                                        text = "Piano Trainer",
-                                        style = MaterialTheme.typography.headlineMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                    )
-                                    Text(
-                                        text = "Loading score library…",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
+                                ContainedLoadingIndicator(modifier = Modifier.size(64.dp))
+                                Text(
+                                    text = "Piano Trainer",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Text(
+                                    text = "Loading score library…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                        } else if (screenKey == "library" || activeScore == null) {
-                            ScoreLibraryScreen(
-                                midiManager = midiManager,
-                                scores = scores,
-                                folderState = folderState,
-                                currentFolderId = currentFolderId,
-                                importStatus = importStatus,
-                                onConsumeImportStatus = { importStatus = null },
-                                isRefreshing = isRefreshingLibrary,
-                                onRefresh = {
-                                    if (!isRefreshingLibrary) {
-                                        scope.launch {
-                                            isRefreshingLibrary = true
-                                            val refreshedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                            val refreshedFolders = withContext(Dispatchers.IO) { folderRepository.load() }
-                                            delay(420L)
-                                            scores = refreshedScores
-                                            folderState = refreshedFolders
-                                            isRefreshingLibrary = false
-                                        }
-                                    }
-                                },
-                                onNavigateFolder = { targetId -> currentFolderId = targetId },
-                                onCreateFolder = { name, parentId ->
-                                    val next = FolderTree.createFolder(
-                                        state = folderState,
-                                        id = folderRepository.newFolderId(),
-                                        rawName = name,
-                                        parentId = parentId,
-                                        createdAtMs = System.currentTimeMillis(),
-                                    )
-                                    updateFolders(next)
-                                    importStatus = "Created folder \"$name\""
-                                },
-                                onRenameFolder = { folderId, newName ->
-                                    updateFolders(FolderTree.renameFolder(folderState, folderId, newName))
-                                    importStatus = "Renamed to \"$newName\""
-                                },
-                                onDeleteFolder = { folderId ->
-                                    val parentOfDeleted = folderState.folders.firstOrNull { it.id == folderId }?.parentId
-                                    if (currentFolderId == folderId) currentFolderId = parentOfDeleted
-                                    updateFolders(FolderTree.deleteFolderPromotingChildren(folderState, folderId))
-                                    importStatus = "Deleted folder (contents moved up)"
-                                },
-                                onMoveScore = { scoreId, targetFolderId ->
-                                    updateFolders(FolderTree.moveScore(folderState, scoreId, targetFolderId))
-                                    val destName = folderState.folders.firstOrNull { it.id == targetFolderId }?.name ?: "Library"
-                                    importStatus = "Moved to \"$destName\""
-                                },
-                                onMoveFolder = { folderId, targetParentId ->
-                                    val next = FolderTree.moveFolder(folderState, folderId, targetParentId)
-                                    updateFolders(next)
-                                    val destName = next.folders.firstOrNull { it.id == targetParentId }?.name ?: "Library"
-                                    importStatus = "Moved folder to \"$destName\""
-                                },
-                                onImportUri = { uri ->
+                        }
+                    } else {
+                        // Keep ScoreLibraryScreen mounted so returning from a score is instantaneous (zero grid recomposition).
+                        ScoreLibraryScreen(
+                            midiManager = midiManager,
+                            scores = scores,
+                            folderState = folderState,
+                            currentFolderId = currentFolderId,
+                            importStatus = importStatus,
+                            onConsumeImportStatus = { importStatus = null },
+                            isRefreshing = isRefreshingLibrary,
+                            onRefresh = {
+                                if (!isRefreshingLibrary) {
                                     scope.launch {
-                                        val pillJob = scope.launch {
-                                            delay(180L)
-                                            loadingMessage = "Importing score…"
-                                        }
-                                        try {
-                                            val result = withContext(Dispatchers.IO) {
-                                                scoreRepository.importFromUri(uri)
-                                            }
-                                            result.onSuccess { entry ->
-                                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                                // Import directly into the currently open folder.
-                                                if (currentFolderId != null) {
-                                                    updateFolders(FolderTree.moveScore(folderState, entry.id, currentFolderId))
-                                                }
-                                                importStatus = "Imported \"${entry.title}\""
-                                            }.onFailure { err ->
-                                                importStatus = "Import failed: ${err.message ?: "invalid score file"}"
-                                            }
-                                        } finally {
-                                            pillJob.cancel()
-                                            loadingMessage = null
-                                        }
+                                        isRefreshingLibrary = true
+                                        val refreshedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                        val refreshedFolders = withContext(Dispatchers.IO) { folderRepository.load() }
+                                        delay(420L)
+                                        scores = refreshedScores
+                                        folderState = refreshedFolders
+                                        isRefreshingLibrary = false
                                     }
-                                },
-                                onScoreOpenOrigin = { origin -> scoreOpenOrigin = origin },
-                                onOpenScore = { entry: StoredScoreEntry ->
-                                    scope.launch {
-                                        val pillJob = scope.launch {
-                                            delay(180L)
-                                            loadingMessage = "Opening ${entry.title}…"
-                                        }
-                                        try {
-                                            val loaded = withContext(Dispatchers.IO) {
-                                                runCatching { scoreRepository.loadScore(entry.id) }
-                                            }
-                                            loaded.onSuccess { score ->
-                                                prefsRepository.markScoreOpened(entry.id)
-                                                activeScore = entry.id to score
-                                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                            }.onFailure { err ->
-                                                importStatus = "Could not open score: ${err.message}"
-                                            }
-                                        } finally {
-                                            pillJob.cancel()
-                                            loadingMessage = null
-                                        }
+                                }
+                            },
+                            onNavigateFolder = { targetId -> currentFolderId = targetId },
+                            onCreateFolder = { name, parentId ->
+                                val next = FolderTree.createFolder(
+                                    state = folderState,
+                                    id = folderRepository.newFolderId(),
+                                    rawName = name,
+                                    parentId = parentId,
+                                    createdAtMs = System.currentTimeMillis(),
+                                )
+                                updateFolders(next)
+                                importStatus = "Created folder \"$name\""
+                            },
+                            onRenameFolder = { folderId, newName ->
+                                updateFolders(FolderTree.renameFolder(folderState, folderId, newName))
+                                importStatus = "Renamed to \"$newName\""
+                            },
+                            onDeleteFolder = { folderId ->
+                                val parentOfDeleted = folderState.folders.firstOrNull { it.id == folderId }?.parentId
+                                if (currentFolderId == folderId) currentFolderId = parentOfDeleted
+                                updateFolders(FolderTree.deleteFolderPromotingChildren(folderState, folderId))
+                                importStatus = "Deleted folder (contents moved up)"
+                            },
+                            onMoveScore = { scoreId, targetFolderId ->
+                                updateFolders(FolderTree.moveScore(folderState, scoreId, targetFolderId))
+                                val destName = folderState.folders.firstOrNull { it.id == targetFolderId }?.name ?: "Library"
+                                importStatus = "Moved to \"$destName\""
+                            },
+                            onMoveFolder = { folderId, targetParentId ->
+                                val next = FolderTree.moveFolder(folderState, folderId, targetParentId)
+                                updateFolders(next)
+                                val destName = next.folders.firstOrNull { it.id == targetParentId }?.name ?: "Library"
+                                importStatus = "Moved folder to \"$destName\""
+                            },
+                            onImportUri = { uri ->
+                                scope.launch {
+                                    val pillJob = scope.launch {
+                                        delay(180L)
+                                        loadingMessage = "Importing score…"
                                     }
-                                },
-                                onDeleteScore = { entry ->
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { scoreRepository.deleteScore(entry.id) }
-                                        val updatedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                        scores = updatedScores
-                                        val existingIds = updatedScores.map { it.id }.toSet()
-                                        updateFolders(FolderTree.pruneMissingScores(folderState, existingIds))
-                                        importStatus = "Removed \"${entry.title}\""
-                                    }
-                                },
-                                onOpenMidiSheet = { showMidiSheet = true },
-                                onOpenGlobalSettings = { showGlobalSettings = true },
-                                onStartDrill = { drillScore ->
-                                    activeScore = "__drill_${drillScore.title.hashCode()}__" to drillScore
-                                },
-                            )
-                        } else {
-                            val (scoreId, scoreObj) = activeScore!!
-                            val initialPrefs = remember(scoreId) { prefsRepository.load(scoreId) }
-                            PracticeScreen(
-                                scoreId = scoreId,
-                                score = scoreObj,
-                                initialPrefs = initialPrefs,
-                                onSavePrefs = { prefsRepository.save(scoreId, it) },
-                                onRenameScore = { newTitle ->
-                                    val clean = newTitle.trim()
-                                    if (clean.isNotEmpty()) {
-                                        scoreRepository.renameScore(scoreId, clean)
-                                        activeScore = scoreId to scoreObj.copy(title = clean)
-                                        scope.launch {
+                                    try {
+                                        val result = withContext(Dispatchers.IO) {
+                                            scoreRepository.importFromUri(uri)
+                                        }
+                                        result.onSuccess { entry ->
                                             scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                            // Import directly into the currently open folder.
+                                            if (currentFolderId != null) {
+                                                updateFolders(FolderTree.moveScore(folderState, entry.id, currentFolderId))
+                                            }
+                                            importStatus = "Imported \"${entry.title}\""
+                                        }.onFailure { err ->
+                                            importStatus = "Import failed: ${err.message ?: "invalid score file"}"
                                         }
+                                    } finally {
+                                        pillJob.cancel()
+                                        loadingMessage = null
                                     }
-                                },
-                                midiManager = midiManager,
-                                minHitVelocity = minHitVelocity,
-                                durationTrackingEnabled = durationTrackingEnabled,
-                                showPedalInSimpleMode = showPedalInSimpleMode,
-                                darkSheetMusic = darkSheetMusic,
-                                onToggleDarkSheetMusic = {
-                                    val next = !darkSheetMusic
-                                    darkSheetMusic = next
-                                    prefsRepository.saveDarkSheetMusic(next)
-                                },
-                                onBackToLibrary = { activeScore = null },
-                                onOpenMidiSheet = { showMidiSheet = true },
-                                onOpenGlobalSettings = { showGlobalSettings = true },
-                            )
+                                }
+                            },
+                            onScoreOpenOrigin = { origin -> scoreOpenOrigin = origin },
+                            onOpenScore = { entry: StoredScoreEntry ->
+                                scope.launch {
+                                    val pillJob = scope.launch {
+                                        delay(180L)
+                                        loadingMessage = "Opening ${entry.title}…"
+                                    }
+                                    try {
+                                        val loaded = withContext(Dispatchers.IO) {
+                                            runCatching { scoreRepository.loadScore(entry.id) }
+                                        }
+                                        loaded.onSuccess { score ->
+                                            prefsRepository.markScoreOpened(entry.id)
+                                            activeScore = entry.id to score
+                                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                        }.onFailure { err ->
+                                            importStatus = "Could not open score: ${err.message}"
+                                        }
+                                    } finally {
+                                        pillJob.cancel()
+                                        loadingMessage = null
+                                    }
+                                }
+                            },
+                            onDeleteScore = { entry ->
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { scoreRepository.deleteScore(entry.id) }
+                                    val updatedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                    scores = updatedScores
+                                    val existingIds = updatedScores.map { it.id }.toSet()
+                                    updateFolders(FolderTree.pruneMissingScores(folderState, existingIds))
+                                    importStatus = "Removed \"${entry.title}\""
+                                }
+                            },
+                            onOpenMidiSheet = { showMidiSheet = true },
+                            onOpenGlobalSettings = { showGlobalSettings = true },
+                            onStartDrill = { drillScore ->
+                                scoreOpenOrigin = TransformOrigin.Center
+                                activeScore = "__drill_${drillScore.title.hashCode()}__" to drillScore
+                            },
+                        )
+
+                        // Overlay PracticeScreen with a fast GPU zoom-in from the tapped card; instant unmount on back.
+                        activeScore?.let { (scoreId, scoreObj) ->
+                            val initialPrefs = remember(scoreId) { prefsRepository.load(scoreId) }
+                            val enterProgress = remember(scoreId) { Animatable(0f) }
+                            LaunchedEffect(scoreId) {
+                                enterProgress.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val p = enterProgress.value
+                                        val s = 0.84f + 0.16f * p
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = p
+                                        transformOrigin = scoreOpenOrigin
+                                    },
+                            ) {
+                                PracticeScreen(
+                                    scoreId = scoreId,
+                                    score = scoreObj,
+                                    initialPrefs = initialPrefs,
+                                    onSavePrefs = { prefsRepository.save(scoreId, it) },
+                                    onRenameScore = { newTitle ->
+                                        val clean = newTitle.trim()
+                                        if (clean.isNotEmpty()) {
+                                            scoreRepository.renameScore(scoreId, clean)
+                                            activeScore = scoreId to scoreObj.copy(title = clean)
+                                            scope.launch {
+                                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                            }
+                                        }
+                                    },
+                                    midiManager = midiManager,
+                                    minHitVelocity = minHitVelocity,
+                                    durationTrackingEnabled = durationTrackingEnabled,
+                                    showPedalInSimpleMode = showPedalInSimpleMode,
+                                    darkSheetMusic = darkSheetMusic,
+                                    onToggleDarkSheetMusic = {
+                                        val next = !darkSheetMusic
+                                        darkSheetMusic = next
+                                        prefsRepository.saveDarkSheetMusic(next)
+                                    },
+                                    onBackToLibrary = { activeScore = null },
+                                    onOpenMidiSheet = { showMidiSheet = true },
+                                    onOpenGlobalSettings = { showGlobalSettings = true },
+                                )
+                            }
                         }
                     }
 
