@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
             var darkSheetMusic by remember { mutableStateOf(prefsRepository.loadDarkSheetMusic()) }
             var minHitVelocity by remember { mutableStateOf(prefsRepository.loadMinHitVelocity()) }
             var durationTrackingEnabled by remember { mutableStateOf(prefsRepository.loadDurationTracking()) }
+            var showPedalInSimpleMode by remember { mutableStateOf(prefsRepository.loadShowPedalInSimpleMode()) }
 
             fun updateFolders(newState: FolderState) {
                 folderState = newState
@@ -231,6 +232,7 @@ class MainActivity : ComponentActivity() {
                         midiManager = midiManager,
                         minHitVelocity = minHitVelocity,
                         durationTrackingEnabled = durationTrackingEnabled,
+                        showPedalInSimpleMode = showPedalInSimpleMode,
                         darkSheetMusic = darkSheetMusic,
                         onToggleDarkSheetMusic = {
                             val next = !darkSheetMusic
@@ -254,6 +256,7 @@ class MainActivity : ComponentActivity() {
                     GlobalSettingsSheet(
                         minHitVelocity = minHitVelocity,
                         durationTrackingEnabled = durationTrackingEnabled,
+                        showPedalInSimpleMode = showPedalInSimpleMode,
                         themeMode = themeMode,
                         themePalette = themePalette,
                         darkSheetMusic = darkSheetMusic,
@@ -264,6 +267,10 @@ class MainActivity : ComponentActivity() {
                         onDurationTrackingChange = { next ->
                             durationTrackingEnabled = next
                             prefsRepository.saveDurationTracking(next)
+                        },
+                        onShowPedalInSimpleModeChange = { next ->
+                            showPedalInSimpleMode = next
+                            prefsRepository.saveShowPedalInSimpleMode(next)
                         },
                         onThemeModeChange = { next ->
                             themeMode = next

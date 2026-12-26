@@ -99,11 +99,13 @@ fun SettingsGearButton(
 fun GlobalSettingsSheet(
     minHitVelocity: Int,
     durationTrackingEnabled: Boolean,
+    showPedalInSimpleMode: Boolean = false,
     themeMode: ThemeMode,
     themePalette: ThemePalette,
     darkSheetMusic: Boolean,
     onMinHitVelocityChange: (Int) -> Unit,
     onDurationTrackingChange: (Boolean) -> Unit,
+    onShowPedalInSimpleModeChange: (Boolean) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit,
     onThemePaletteChange: (ThemePalette) -> Unit,
     onDarkSheetMusicChange: (Boolean) -> Unit,
@@ -207,6 +209,34 @@ fun GlobalSettingsSheet(
                 }
                 Text(
                     text = "Measures how long you hold each note compared to its written value (respecting sustain pedal CC 64).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Pedal Indicator in Simple Mode Toggle
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Pedal Indicator in Simple Mode",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FilterChip(
+                        selected = showPedalInSimpleMode,
+                        onClick = { onShowPedalInSimpleModeChange(true) },
+                        shape = RoundedCornerShape(16.dp),
+                        label = { Text("Show") },
+                    )
+                    FilterChip(
+                        selected = !showPedalInSimpleMode,
+                        onClick = { onShowPedalInSimpleModeChange(false) },
+                        shape = RoundedCornerShape(16.dp),
+                        label = { Text("Hide") },
+                    )
+                }
+                Text(
+                    text = "Keeps a compact sustain pedal (Ped.) indicator visible beneath the sheet while in Simple Mode.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

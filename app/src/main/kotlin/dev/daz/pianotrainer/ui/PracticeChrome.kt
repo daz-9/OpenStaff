@@ -256,6 +256,7 @@ internal fun PracticeTempoBar(
     onToggleMetronomeClick: () -> Unit,
     onToggleSendToPiano: () -> Unit,
     onTempoPercentChange: (Int) -> Unit,
+    onDismiss: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -347,6 +348,13 @@ internal fun PracticeTempoBar(
             },
             modifier = Modifier.weight(1f),
         )
+        TextButton(onClick = onDismiss) {
+            Text(
+                text = "✕",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFF9AA3B2),
+            )
+        }
     }
 }
 
@@ -400,42 +408,51 @@ internal fun PracticeBottomReadout(
         }
 
         Spacer(modifier = Modifier.width(16.dp))
-        val pedalActive = sustainPedal >= 32
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (pedalActive) Color(0xFF5BA4FC).copy(alpha = 0.22f)
-                        else Color(0xFF1F2530),
-                    )
-                    .border(
-                        1.dp,
-                        if (pedalActive) Color(0xFF5BA4FC) else Color(0xFF343C4A),
-                        RoundedCornerShape(50),
-                    )
-                    .padding(horizontal = 10.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = "Ped.",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (pedalActive) Color(0xFF8CC0FF) else Color(0xFF7F8898),
+        SustainPedalIndicator(sustainPedal = sustainPedal)
+    }
+}
+
+@Composable
+internal fun SustainPedalIndicator(
+    sustainPedal: Int,
+    modifier: Modifier = Modifier,
+) {
+    val pedalActive = sustainPedal >= 32
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(
+                    if (pedalActive) Color(0xFF5BA4FC).copy(alpha = 0.22f)
+                    else Color(0xFF1F2530),
                 )
-            }
-            LinearProgressIndicator(
-                progress = { sustainPedal / 127f },
-                modifier = Modifier
-                    .width(96.dp)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = Color(0xFF5BA4FC),
-                trackColor = Color(0xFF2A303C),
+                .border(
+                    1.dp,
+                    if (pedalActive) Color(0xFF5BA4FC) else Color(0xFF343C4A),
+                    RoundedCornerShape(50),
+                )
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = "Ped.",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (pedalActive) Color(0xFF8CC0FF) else Color(0xFF7F8898),
             )
         }
+        LinearProgressIndicator(
+            progress = { sustainPedal / 127f },
+            modifier = Modifier
+                .width(96.dp)
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = Color(0xFF5BA4FC),
+            trackColor = Color(0xFF2A303C),
+        )
     }
 }
 

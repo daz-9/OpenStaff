@@ -55,6 +55,12 @@ class ScorePrefsRepository(context: Context) {
         prefs.edit().putBoolean("global:simple_mode", enabled).apply()
     }
 
+    fun loadShowPedalInSimpleMode(): Boolean = prefs.getBoolean("global:show_pedal_in_simple_mode", false)
+
+    fun saveShowPedalInSimpleMode(enabled: Boolean) {
+        prefs.edit().putBoolean("global:show_pedal_in_simple_mode", enabled).apply()
+    }
+
     fun loadPianoVoice(): String = prefs.getString("global:piano_voice", "PF_SALAMANDER") ?: "PF_SALAMANDER"
 
     fun savePianoVoice(voiceName: String) {

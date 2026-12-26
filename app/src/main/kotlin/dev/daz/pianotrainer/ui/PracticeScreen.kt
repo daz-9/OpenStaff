@@ -66,6 +66,7 @@ fun PracticeScreen(
     onToggleDarkSheetMusic: () -> Unit = {},
     minHitVelocity: Int = 1,
     durationTrackingEnabled: Boolean = true,
+    showPedalInSimpleMode: Boolean = false,
     midiManager: MidiConnectionManager,
     onBackToLibrary: () -> Unit,
     onOpenMidiSheet: () -> Unit,
@@ -424,6 +425,10 @@ fun PracticeScreen(
                     onToggleMetronomeClick = { metronomeClickEnabled = !metronomeClickEnabled },
                     onToggleSendToPiano = { sendToPiano = !sendToPiano },
                     onTempoPercentChange = { tempoPercent = it },
+                    onDismiss = {
+                        isTempoPlaying = false
+                        tempoMode = false
+                    },
                 )
             }
 
@@ -472,7 +477,7 @@ fun PracticeScreen(
                     ),
             )
 
-            // Bottom readout + 88-key visualizer (hidden completely in Simple Mode)
+            // Bottom readout + 88-key visualizer (hidden in Simple Mode, with optional Ped. strip)
             if (!simpleMode) {
                 PracticeBottomReadout(
                     snapshot = snapshot,
@@ -489,6 +494,14 @@ fun PracticeScreen(
                         .height(140.dp)
                         .clip(RoundedCornerShape(10.dp)),
                 )
+            } else if (showPedalInSimpleMode) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SustainPedalIndicator(sustainPedal = sustainPedal)
+                }
             }
         }
     }
