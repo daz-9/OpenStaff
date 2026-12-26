@@ -167,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 themePalette = themePalette,
             ) {
                 val predictiveBackProgress = remember { Animatable(0f) }
+                val folderBackProgress = remember { Animatable(0f) }
 
                 // Live interactive predictive back while viewing a score (reveals mounted Library underneath).
                 PredictiveBackHandler(enabled = activeScore != null && !showMidiSheet && !showGlobalSettings) { progress ->
@@ -184,16 +185,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Handle Android system back gesture/button for sheets & folders.
-                BackHandler(enabled = showMidiSheet || showGlobalSettings || (activeScore == null && currentFolderId != null)) {
+                // Live interactive predictive back while inside a folder (gently shrinks & fades the grid).
+                PredictiveBackHandler(enabled = activeScore == null && currentFolderId != null && !showMidiSheet && !showGlobalSettings) { progress ->
+                    try {
+                        progress.collect { backEvent ->
+                            folderBackProgress.snapTo(backEvent.progress.coerceIn(0f, 1f))
+                        }
+                        currentFolderId = folderState.folders
+                            .firstOrNull { it.id == currentFolderId }
+                            ?.parentId
+                        folderBackProgress.snapTo(0f)
+                    } catch (_: CancellationException) {
+                        folderBackProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                        )
+                    }
+                }
+
+                // Handle Android system back gesture/button for global sheets.
+                BackHandler(enabled = showMidiSheet || showGlobalSettings) {
                     when {
                         showMidiSheet -> showMidiSheet = false
                         showGlobalSettings -> showGlobalSettings = false
-                        currentFolderId != null -> {
-                            currentFolderId = folderState.folders
-                                .firstOrNull { it.id == currentFolderId }
-                                ?.parentId
-                        }
                     }
                 }
 
@@ -229,6 +243,7 @@ class MainActivity : ComponentActivity() {
                             scores = scores,
                             folderState = folderState,
                             currentFolderId = currentFolderId,
+                            folderBackProgress = { folderBackProgress.value },
                             importStatus = importStatus,
                             onConsumeImportStatus = { importStatus = null },
                             isRefreshing = isRefreshingLibrary,

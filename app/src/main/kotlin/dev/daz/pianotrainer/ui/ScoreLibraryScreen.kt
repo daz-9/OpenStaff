@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -102,6 +103,7 @@ fun ScoreLibraryScreen(
     scores: List<StoredScoreEntry>,
     folderState: FolderState,
     currentFolderId: String?,
+    folderBackProgress: () -> Float = { 0f },
     importStatus: String?,
     onConsumeImportStatus: () -> Unit = {},
     isRefreshing: Boolean = false,
@@ -429,7 +431,16 @@ fun ScoreLibraryScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .graphicsLayer {
+                        val p = folderBackProgress()
+                        if (p > 0f) {
+                            val s = 1f - 0.08f * p
+                            scaleX = s
+                            scaleY = s
+                            alpha = 1f - 0.28f * p
+                        }
+                    },
             ) {
                 if (childFolders.isEmpty() && scoresHere.isEmpty()) {
                     Box(
