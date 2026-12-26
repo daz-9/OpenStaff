@@ -291,11 +291,12 @@ fun RecordingsSheet(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (!(sendPreviewToPiano && canSendToPiano)) {
-                                FilterChip(
-                                    selected = true,
+                                OutlinedButton(
                                     onClick = { showVoicePicker = true },
-                                    label = { Text(voice.displayName) },
-                                )
+                                    shape = RoundedCornerShape(50),
+                                ) {
+                                    Text("${voice.displayName} ▾")
+                                }
                             }
                             if (canSendToPiano) {
                                 FilterChip(

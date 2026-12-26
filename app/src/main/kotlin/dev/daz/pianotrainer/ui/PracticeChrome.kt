@@ -281,11 +281,12 @@ internal fun PracticeTempoBar(
             label = { Text(if (synthAudioEnabled) "Sound On" else "Sound Off") },
         )
         if (synthAudioEnabled && !(sendToPiano && canSendMidi)) {
-            FilterChip(
-                selected = true,
+            OutlinedButton(
                 onClick = onTogglePianoVoice,
-                label = { Text(pianoVoice.displayName) },
-            )
+                shape = RoundedCornerShape(50),
+            ) {
+                Text("${pianoVoice.displayName} ▾")
+            }
         }
         FilterChip(
             selected = metronomeClickEnabled,
