@@ -12,15 +12,19 @@ import androidx.compose.ui.input.pointer.pointerInput
  */
 internal fun Modifier.onSecondaryClick(
     key: Any? = Unit,
+    pass: PointerEventPass = PointerEventPass.Initial,
     onClick: (Offset) -> Unit,
-): Modifier = pointerInput(key) {
+): Modifier = pointerInput(key, pass) {
     awaitPointerEventScope {
         while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val event = awaitPointerEvent(pass)
             if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                val pos = event.changes.firstOrNull()?.position ?: Offset.Zero
-                event.changes.forEach { it.consume() }
-                onClick(pos)
+                val change = event.changes.firstOrNull() ?: continue
+                if (!change.isConsumed) {
+                    val pos = change.position
+                    event.changes.forEach { it.consume() }
+                    onClick(pos)
+                }
             }
         }
     }

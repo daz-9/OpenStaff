@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -164,11 +165,50 @@ fun SheetMusicView(
         }
     }
 
+    val sheetHaptic = LocalHapticFeedback.current
+    val sheetOnDoubleTap by rememberUpdatedState(onDoubleTap)
+
     LazyColumn(
         state = listState,
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
+            .pointerInput(Unit) {
+                // Sheet-wide 2-finger tap for Quick Settings (works on blank paper and across system rows).
+                var twoFingerDownAt = 0L
+                var sawTwoFingers = false
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount == 2 && !sawTwoFingers) {
+                            sawTwoFingers = true
+                            twoFingerDownAt = System.currentTimeMillis()
+                        } else if (pressedCount > 2) {
+                            sawTwoFingers = false
+                        } else if (pressedCount == 0 && sawTwoFingers) {
+                            sawTwoFingers = false
+                            if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
+                                sheetHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                sheetOnDoubleTap?.invoke()
+                            }
+                        }
+                    }
+                }
+            }
+            .onSecondaryClick(pass = PointerEventPass.Main) {
+                // Fallback right-click on blank paper outside any system row.
+                sheetOnDoubleTap?.invoke()
+            }
+            .pointerInput(Unit) {
+                // Fallback long-press on blank paper outside any system row (e.g., below the last staff).
+                detectTapGestures(
+                    onLongPress = {
+                        sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        sheetOnDoubleTap?.invoke()
+                    },
+                )
+            }
             .semantics {
                 contentDescription = "Sheet music for ${prepared.score.title}, measure $activeMeasure"
             },
@@ -270,25 +310,10 @@ private fun GrandStaffSystemRow(
             .background(palette.background)
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(Unit) {
-                // Mouse hover note highlight + two-finger tap for Quick Settings (zero single-tap delay).
-                var twoFingerDownAt = 0L
-                var sawTwoFingers = false
+                // Mouse hover note highlight.
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
-                        val pressedCount = event.changes.count { it.pressed }
-                        if (pressedCount == 2 && !sawTwoFingers) {
-                            sawTwoFingers = true
-                            twoFingerDownAt = System.currentTimeMillis()
-                        } else if (pressedCount > 2) {
-                            sawTwoFingers = false
-                        } else if (pressedCount == 0 && sawTwoFingers) {
-                            sawTwoFingers = false
-                            if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnDoubleTap?.invoke()
-                            }
-                        }
                         when (event.type) {
                             PointerEventType.Move -> {
                                 val pos = event.changes.firstOrNull()?.position
