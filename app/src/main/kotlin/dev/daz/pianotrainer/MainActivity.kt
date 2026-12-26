@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.daz.pianotrainer.audio.SimplePianoSynth
 import dev.daz.pianotrainer.midi.MidiConnectionManager
 import dev.daz.pianotrainer.score.FolderRepository
 import dev.daz.pianotrainer.score.FolderState
@@ -122,6 +123,8 @@ class MainActivity : ComponentActivity() {
                 scores = loadedScores
                 folderState = loadedFolders
                 isInitialLoading = false
+                // Pre-warm bundled synth patches & PCM samples in the background for instant first-tap Play.
+                launch(Dispatchers.IO) { SimplePianoSynth.prewarm(this@MainActivity) }
             }
 
             fun updateFolders(newState: FolderState) {

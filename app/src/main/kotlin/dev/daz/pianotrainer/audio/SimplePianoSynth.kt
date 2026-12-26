@@ -317,7 +317,7 @@ class SimplePianoSynth(
         audioTrack = null
     }
 
-    private companion object {
+    companion object {
         @Volatile
         private var cachedMdaWaves: ShortArray? = null
 
@@ -326,6 +326,16 @@ class SimplePianoSynth(
 
         @Volatile
         private var cachedPfPatch: PfPartialEngine.Patch? = null
+
+        /**
+         * Pre-loads bundled synth assets into memory off the main thread so the first Play tap
+         * and Voice Picker auditions start with zero asset-decode delay.
+         */
+        fun prewarm(context: Context) {
+            loadPfSalamanderPatch(context)
+            loadMdaWaves(context)
+            loadMdaEPianoWaves(context)
+        }
 
         private fun loadMdaWaves(context: Context?): ShortArray? {
             cachedMdaWaves?.let { return it }
