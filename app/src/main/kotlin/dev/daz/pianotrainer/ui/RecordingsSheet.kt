@@ -44,6 +44,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import dev.daz.pianotrainer.audio.PianoVoice
 import dev.daz.pianotrainer.audio.SimplePianoSynth
 import dev.daz.pianotrainer.midi.MidiConstants
@@ -156,6 +159,19 @@ fun RecordingsSheet(
             onSendAllNotesOff()
             synth.release()
         }
+    }
+
+    DisposableEffect(context, synth) {
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                previewRecording = null
+                synth.silenceImmediately()
+                onSendAllNotesOff()
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
     // Visual + audio MIDI Take preview loop highlighting recorded notes on the 88-key keyboard.

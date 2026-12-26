@@ -228,6 +228,15 @@ class SimplePianoSynth(
     }
 
     /**
+     * Immediately stops all sounding notes and clears the reverb tail (e.g. when app backgrounds).
+     */
+    fun silenceImmediately() {
+        engine.clear()
+        effect.reset()
+        runCatching { audioTrack?.flush() }
+    }
+
+    /**
      * Plays a brief C-major arpeggiated chord on the currently active voice so the user
      * can audition voices directly from the voice picker modal.
      */

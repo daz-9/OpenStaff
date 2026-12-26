@@ -29,6 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import dev.daz.pianotrainer.audio.PianoVoice
 import dev.daz.pianotrainer.audio.SimplePianoSynth
 import dev.daz.pianotrainer.midi.FinishedRecording
@@ -125,6 +128,21 @@ fun PracticeScreen(
     LaunchedEffect(pianoVoice) { synth.voice = pianoVoice }
     LaunchedEffect(reverbEnabled) { synth.reverbEnabled = reverbEnabled }
     DisposableEffect(Unit) { onDispose { synth.release() } }
+
+    // Pause playback and silence audio cleanly whenever the app goes to background so Android
+    // process throttling / AudioTrack underruns never cause burst catch-up notes or stuck audio.
+    DisposableEffect(context, synth, midiManager) {
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                isTempoPlaying = false
+                synth.silenceImmediately()
+                midiManager.sendAllNotesOff()
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
 
     var simpleMode by remember { mutableStateOf(globalPrefs.loadSimpleMode()) }
     var autoFingering by remember(scoreId) { mutableStateOf(false) }
