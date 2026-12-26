@@ -1,6 +1,6 @@
 # Import File Formats (MuseScore & Web Sources)
 
-Reference notes for importing piano scores into `piano-trainer`.
+Reference notes for importing piano scores into `OpenStaff`.
 
 ## Standard MIDI Files (`.mid` / `.midi`)
 Parsed with `dev.atsushieno:ktmidi:0.12.0`.

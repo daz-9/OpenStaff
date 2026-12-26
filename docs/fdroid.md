@@ -1,6 +1,6 @@
 # F-Droid Submission Guide
 
-Piano Trainer is GPL-3.0-only, 100% FOSS dependencies (no Play Services, no trackers, no ads, no `INTERNET` or `RECORD_AUDIO` permissions), bundles `Bravura.otf` alongside `OFL.txt`, strips AGP's `dependenciesInfo` block in release APKs, and ships Fastlane metadata under `fastlane/metadata/android/en-US/`.
+OpenStaff is GPL-3.0-only, 100% FOSS dependencies (no Play Services, no trackers, no ads, no `INTERNET` or `RECORD_AUDIO` permissions), bundles `Bravura.otf` alongside `OFL.txt`, strips AGP's `dependenciesInfo` block in release APKs, and ships Fastlane metadata under `fastlane/metadata/android/en-US/`.
 
 ## Draft `fdroiddata` Recipe
 
@@ -12,14 +12,14 @@ Categories:
   - Education
 License: GPL-3.0-only
 AuthorName: daz-9
-SourceCode: https://github.com/daz-9/piano-trainer
-IssueTracker: https://github.com/daz-9/piano-trainer/issues
-Changelog: https://github.com/daz-9/piano-trainer/releases
+SourceCode: https://github.com/daz-9/OpenStaff
+IssueTracker: https://github.com/daz-9/OpenStaff/issues
+Changelog: https://github.com/daz-9/OpenStaff/releases
 
-AutoName: Piano Trainer
+AutoName: OpenStaff
 
 RepoType: git
-Repo: https://github.com/daz-9/piano-trainer.git
+Repo: https://github.com/daz-9/OpenStaff.git
 
 Builds:
   - versionName: 0.7.1

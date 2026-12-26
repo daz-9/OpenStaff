@@ -1,4 +1,4 @@
-Piano Trainer is a non-gamified, MIDI-only piano practice app designed for Android tablets in landscape mode. It connects to your digital piano over Bluetooth LE MIDI or USB MIDI—no microphone listening and no INTERNET permission.
+OpenStaff is a non-gamified, MIDI-only piano practice app designed for Android tablets in landscape mode. It connects to your digital piano over Bluetooth LE MIDI or USB MIDI—no microphone listening and no INTERNET permission.
 
 Designed and tested with a Roland FP-10 on a Samsung Galaxy Tab S9 FE+ (landscape, 2560x1600). Not tested on phones.
 

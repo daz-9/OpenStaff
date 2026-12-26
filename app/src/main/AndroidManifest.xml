@@ -92,7 +92,7 @@
                 <data android:pathPattern=".*\\.MSCX" />
             </intent-filter>
 
-            <!-- Share sheet support ("Share -> Piano Trainer") -->
+            <!-- Share sheet support ("Share -> OpenStaff") -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

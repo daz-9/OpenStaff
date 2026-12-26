@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "piano-trainer"
+rootProject.name = "OpenStaff"
 include(":app")

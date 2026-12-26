@@ -1,4 +1,4 @@
-# Piano Trainer — Architecture & Codebase Map
+# OpenStaff — Architecture & Codebase Map
 
 Concise map of every package, key symbol, data flow, and invariant so future agents and contributors can jump straight to the right file without reading the whole codebase.
 

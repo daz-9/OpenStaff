@@ -1,4 +1,4 @@
-# piano-trainer
+# OpenStaff
 
 A non-gamified, Kotlin-first Android piano learning app focused on **Bluetooth LE MIDI** (with **USB MIDI** support), designed and tested with a **Roland FP-10** and a **Samsung Galaxy Tab S9 FE+ (SM-X610)**.
 
@@ -25,7 +25,7 @@ A non-gamified, Kotlin-first Android piano learning app focused on **Bluetooth L
   - **Long press** on any note — edit or clear its fingering (`1`–`5`)
 - **Built-in Audio & MIDI Out:** Categorized Instrument Voice modal (`VoicePickerSheet`) with 6 pure-Kotlin stereo synth engines (**Acoustic Piano:** pfsynth Salamander *(default)*, MDA Piano; **Electric Piano:** Rhodes EP `mda EPiano`, DX7 FM EP; **Organ:** Cathedral Pipe Organ, 9-drawbar Tonewheel B3 + rotary) with **Freeverb** room reverb toggle and one-tap chord audition, plus direct MIDI output back to the FP-10 (`Out: FP-10`).
 - **Themes & Appearance:** Pure Material 3 Expressive (`M3E`) chrome across all screens, sheets, and dialogs with **System / Dark / Light** modes, 5 color palettes (`Slate`, `Sage`, `Amber`, `Plum`, and Android 12+ `Dynamic` Material You), plus an independent Dark Sheet toggle, all accessed via the **Settings gear icon**.
-- **Library, Formats & Recordings:** M3E score library with uniform tonal cards (time sig, key, BPM, bar count, note count), filename cleanup, search, sorting (`Recent` / `Title` / `BPM` / `Key`), nested folders, non-destructive score rename, direct import of **`.mid`/`.midi`**, **MusicXML (`.musicxml`/`.xml`/`.mxl`)**, and **MuseScore (`.mscz`/`.mscx`)**, Android **"Open with Piano Trainer"** & Share integration, SMF Type 0 recording/playback/export, and persistent Practice Insights (incl. chord-spread / RH–LH sync timing & cross-piece summary) + offline Practice Coach.
+- **Library, Formats & Recordings:** M3E score library with uniform tonal cards (time sig, key, BPM, bar count, note count), filename cleanup, search, sorting (`Recent` / `Title` / `BPM` / `Key`), nested folders, non-destructive score rename, direct import of **`.mid`/`.midi`**, **MusicXML (`.musicxml`/`.xml`/`.mxl`)**, and **MuseScore (`.mscz`/`.mscx`)**, Android **"Open with OpenStaff"** & Share integration, SMF Type 0 recording/playback/export, and persistent Practice Insights (incl. chord-spread / RH–LH sync timing & cross-piece summary) + offline Practice Coach.
 
 See [AGENTS.md](AGENTS.md) for architecture, device facts, Roland FP-10 BLE-MIDI notes, and engineering rules.
 See [docs/architecture.md](docs/architecture.md) for the complete file-by-file codebase map, data flows, and invariants.

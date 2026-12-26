@@ -1,4 +1,4 @@
-# Piano Trainer — Documentation & Roadmap
+# OpenStaff — Documentation & Roadmap
 
 Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on **Roland FP-10** and **Samsung Galaxy Tab S9 FE+ (SM-X610, `2560×1600 @ 60 Hz`)**.
 

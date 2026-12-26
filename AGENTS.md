@@ -1,4 +1,4 @@
-# AGENTS.md — `piano-trainer`
+# AGENTS.md — `OpenStaff`
 
 A **non-gamified, Kotlin-first Android piano learning app** built around **real MIDI keyboard input** (primary focus: **Bluetooth LE MIDI**; secondary: **USB MIDI**), tested on a **Roland FP-10** and a **Samsung Galaxy Tab S9 FE+ (SM-X610)**.
 
@@ -61,7 +61,7 @@ Do not guess or re-verify these unless targeting a different device:
 ## 3. Repository Layout
 
 ```text
-piano-trainer/
+OpenStaff/
 ├── AGENTS.md                # Product rules, device facts, hard constraints
 ├── README.md                # Public overview, screenshots, gestures, license
 ├── LICENSE                  # GNU GPL v3.0

@@ -191,7 +191,7 @@ class MainActivity : ComponentActivity() {
                             ) {
                                 ContainedLoadingIndicator(modifier = Modifier.size(64.dp))
                                 Text(
-                                    text = "Piano Trainer",
+                                    text = "OpenStaff",
                                     style = MaterialTheme.typography.headlineMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onBackground,
