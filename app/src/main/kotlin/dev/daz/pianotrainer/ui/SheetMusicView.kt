@@ -28,12 +28,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -255,20 +257,11 @@ private fun GrandStaffSystemRow(
     val measureHitBoxes = remember { mutableListOf<Pair<Int, Rect>>() }
     val noteHitTargets = remember { mutableListOf<NoteHitTarget>() }
     var hoveredNote by remember { mutableStateOf<NoteEvent?>(null) }
-    val currentIsSelectingLoop by rememberUpdatedState(isSelectingLoop)
+    var pressedMeasure by remember { mutableStateOf<Int?>(null) }
+    val haptic = LocalHapticFeedback.current
     val currentOnMeasureTapped by rememberUpdatedState(onMeasureTapped)
     val currentOnNoteLongPressed by rememberUpdatedState(onNoteLongPressed)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
-    val currentOnTripleTap by rememberUpdatedState(onTripleTap)
-    val tapScope = rememberCoroutineScope()
-    val maxMultiTapSlopPx = with(density) { 64.dp.toPx() }
-    val tapState = remember {
-        object {
-            var count = 0
-            var lastOffset = Offset.Zero
-            var job: Job? = null
-        }
-    }
 
     Canvas(
         modifier = Modifier
@@ -277,9 +270,25 @@ private fun GrandStaffSystemRow(
             .background(palette.background)
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(Unit) {
+                // Mouse hover note highlight + two-finger tap for Quick Settings (zero single-tap delay).
+                var twoFingerDownAt = 0L
+                var sawTwoFingers = false
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount == 2 && !sawTwoFingers) {
+                            sawTwoFingers = true
+                            twoFingerDownAt = System.currentTimeMillis()
+                        } else if (pressedCount > 2) {
+                            sawTwoFingers = false
+                        } else if (pressedCount == 0 && sawTwoFingers) {
+                            sawTwoFingers = false
+                            if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                currentOnDoubleTap?.invoke()
+                            }
+                        }
                         when (event.type) {
                             PointerEventType.Move -> {
                                 val pos = event.changes.firstOrNull()?.position
@@ -310,42 +319,31 @@ private fun GrandStaffSystemRow(
             }
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { offset ->
+                    onPress = { offset ->
                         val hit = measureHitBoxes.firstOrNull { (_, rect) -> rect.contains(offset) }
-                        if (currentIsSelectingLoop) {
-                            tapState.job?.cancel()
-                            tapState.count = 0
-                            if (hit != null) currentOnMeasureTapped?.invoke(hit.first)
-                            return@detectTapGestures
-                        }
-
-                        tapState.job?.cancel()
-                        val withinSlop = tapState.count > 0 && (offset - tapState.lastOffset).getDistance() <= maxMultiTapSlopPx
-                        tapState.count = if (withinSlop) tapState.count + 1 else 1
-                        tapState.lastOffset = offset
-
-                        if (tapState.count >= 3) {
-                            tapState.count = 0
-                            currentOnTripleTap?.invoke(hit?.first)
-                        } else {
-                            val expectedCount = tapState.count
-                            val hitMeasure = hit?.first
-                            tapState.job = tapScope.launch {
-                                delay(260L)
-                                tapState.count = 0
-                                when (expectedCount) {
-                                    1 -> if (hitMeasure != null) currentOnMeasureTapped?.invoke(hitMeasure)
-                                    2 -> currentOnDoubleTap?.invoke()
-                                }
-                            }
+                        pressedMeasure = hit?.first
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            pressedMeasure = null
                         }
                     },
+                    onTap = { offset ->
+                        // Instant 0ms single-tap measure jump (no double-tap wait).
+                        val hit = measureHitBoxes.firstOrNull { (_, rect) -> rect.contains(offset) }
+                        if (hit != null) currentOnMeasureTapped?.invoke(hit.first)
+                    },
                     onLongPress = { offset ->
-                        val cb = currentOnNoteLongPressed ?: return@detectTapGestures
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         val nearest = noteHitTargets
                             .minByOrNull { (it.center - offset).getDistance() }
                             ?.takeIf { (it.center - offset).getDistance() <= it.radius }
-                        if (nearest != null) cb(nearest.noteEvent)
+                        if (nearest != null) {
+                            currentOnNoteLongPressed?.invoke(nearest.noteEvent)
+                        } else {
+                            // Long-pressing empty sheet space opens Quick Settings (matches desktop right-click).
+                            currentOnDoubleTap?.invoke()
+                        }
                     },
                 )
             },
@@ -721,6 +719,19 @@ private fun GrandStaffSystemRow(
         val sysEndTick = (measureStartByNum[lastM] ?: sysStartTick) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
         drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, headerX + sysMeasures.size * measureWidth, dynamicsY, staffSpacing, palette, ::tickToSystemX)
         drawPedalMarkings(score.pedalMarkings, sysStartTick, sysEndTick, headerX, rightMargin, pedalY, staffSpacing, hasBravura, palette, musicPaint, ::tickToSystemX)
+
+        // Instant touch-down measure highlight (frame-1 feedback before finger-up)
+        val pressedBar = pressedMeasure
+        if (pressedBar != null) {
+            val rect = measureHitBoxes.firstOrNull { it.first == pressedBar }?.second
+            if (rect != null) {
+                drawRect(
+                    color = palette.noteExpected.copy(alpha = 0.09f),
+                    topLeft = rect.topLeft,
+                    size = rect.size,
+                )
+            }
+        }
 
         // Subtle mouse-hover highlight ring around hovered notehead
         val hovered = hoveredNote

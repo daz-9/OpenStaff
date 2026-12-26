@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class StoredScoreEntry(
     val id: String,
@@ -28,10 +29,13 @@ class ScoreRepository(context: Context) {
     private val appContext = context.applicationContext
     private val scoresDir = File(appContext.filesDir, "scores").apply { mkdirs() }
     private val prefs = ScorePrefsRepository(appContext)
+    private val scoreCache = ConcurrentHashMap<String, Score>()
 
     fun listScores(): List<StoredScoreEntry> {
         val sampleBase = SampleScoreFactory.buildOdeToJoy()
-        val sample = sampleBase.copy(title = prefs.loadTitleOverride(SAMPLE_ID) ?: sampleBase.title).toEntry(
+        val sampleScore = sampleBase.copy(title = prefs.loadTitleOverride(SAMPLE_ID) ?: sampleBase.title)
+        scoreCache[SAMPLE_ID] = sampleScore
+        val sample = sampleScore.toEntry(
             id = SAMPLE_ID,
             fileName = "built-in",
             isSample = true,
@@ -44,9 +48,11 @@ class ScoreRepository(context: Context) {
                 runCatching {
                     val rawFallback = file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension)
                     val fallback = prettifyScoreTitle(rawFallback)
-                    val score = parseFile(file, fallback)
+                    val score = scoreCache[file.name] ?: parseFile(file, fallback)
                     val displayTitle = prefs.loadTitleOverride(file.name) ?: prettifyScoreTitle(score.title)
-                    score.copy(title = displayTitle).toEntry(
+                    val titled = score.copy(title = displayTitle)
+                    scoreCache[file.name] = titled
+                    titled.toEntry(
                         id = file.name,
                         fileName = file.name,
                         isSample = false,
@@ -72,10 +78,16 @@ class ScoreRepository(context: Context) {
 
         val uniqueFile = File(scoresDir, "${UUID.randomUUID().toString().take(8)}_$cleanBase.$ext")
         uniqueFile.writeBytes(bytes)
-        score.copy(title = prettifyScoreTitle(score.title)).toEntry(id = uniqueFile.name, fileName = uniqueFile.name, isSample = false)
+        val titled = score.copy(title = prettifyScoreTitle(score.title))
+        scoreCache[uniqueFile.name] = titled
+        titled.toEntry(id = uniqueFile.name, fileName = uniqueFile.name, isSample = false)
     }
 
     fun loadScore(id: String): Score {
+        scoreCache[id]?.let { cached ->
+            val override = prefs.loadTitleOverride(id)
+            return if (override != null && cached.title != override) cached.copy(title = override) else cached
+        }
         val base = if (id == SAMPLE_ID) {
             SampleScoreFactory.buildOdeToJoy()
         } else {
@@ -84,11 +96,14 @@ class ScoreRepository(context: Context) {
             parseFile(file, fallback)
         }
         val override = prefs.loadTitleOverride(id)
-        return if (override != null) base.copy(title = override) else base.copy(title = prettifyScoreTitle(base.title))
+        val result = if (override != null) base.copy(title = override) else base.copy(title = prettifyScoreTitle(base.title))
+        scoreCache[id] = result
+        return result
     }
 
     fun renameScore(id: String, newTitle: String) {
         prefs.saveTitleOverride(id, newTitle)
+        scoreCache[id]?.let { scoreCache[id] = it.copy(title = newTitle) }
     }
 
     private fun parseFile(file: File, fallbackTitle: String): Score =
@@ -119,6 +134,7 @@ class ScoreRepository(context: Context) {
 
     fun deleteScore(id: String) {
         if (id == SAMPLE_ID) return
+        scoreCache.remove(id)
         File(scoresDir, id).delete()
     }
 
