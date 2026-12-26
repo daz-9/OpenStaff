@@ -32,7 +32,7 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
        │         ├─ RhythmTracker.recordHit (in Tempo Guide mode)
        │         └─ PracticeInsightsTracker -> PracticeHistoryRepository
        └─ Output: openInputPort(0) -> sendNoteOn / sendNoteOff / sendAllNotesOff (Out: FP-10)
-                  or SimplePianoSynth (AudioTrack 44.1 kHz, Grand / Felt voice, woodblock click)
+                  or SimplePianoSynth (AudioTrack 44.1 kHz, 6 modular stereo voices [Salamander default] + Freeverb + woodblock click)
 ```
 
 ---
@@ -71,8 +71,8 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
 - **`AutoFingering.kt`** — Pure-Kotlin DP auto-fingering heuristic for `.mid` files. **Visual-only** via `AutoFingering.overlayFor(score)` so toggling it never resets `PracticeEngine`.
 - **`RhythmTracker.kt`** — Tempo-mode onset delta tracker (`RhythmTracker`, `±85 ms` on-time window) and note-duration hold tracker (`DurationTracker`, CC 64 sustain aware, ignores `<60 ms` and `>4×` outliers).
 - **`PracticeInsights.kt` & `PracticeHistoryRepository.kt` & `PracticeCoach.kt`** — Tracks per-score mistakes/hesitation, persists `practice_history.json`, and generates offline diagnoses + 1-tap drill prescriptions.
-- **`ScoreRepository.kt`** — Manages `filesDir/scores/`, format auto-detection (extension + magic bytes/ZIP peek), and non-destructive title overrides.
-- **`ScorePrefsRepository.kt`** — SharedPreferences for per-score prefs (track assignments, split point, tempo %, fingering overrides, title overrides, last opened timestamp) and global prefs (`simple_mode`, `piano_voice`, `theme_mode`, `theme_palette`, `dark_sheet_music`, `min_hit_velocity`, `duration_tracking`, `library_sort`).
+- **`ScoreRepository.kt`** — Manages `filesDir/scores/`, format auto-detection (extension + magic bytes/ZIP peek), `measureCount` metadata, filename prettification (`prettifyScoreTitle`), and non-destructive title overrides.
+- **`ScorePrefsRepository.kt`** — SharedPreferences for per-score prefs (track assignments, split point, tempo %, fingering overrides, title overrides, last opened timestamp) and global prefs (`simple_mode`, `show_pedal_in_simple_mode`, `piano_voice`, `theme_mode`, `theme_palette`, `dark_sheet_music`, `min_hit_velocity`, `duration_tracking`, `library_sort`).
 - **`FolderTree.kt` & `FolderRepository.kt`** — Pure-Kotlin virtual nested folder tree + JSON persistence.
 - **`SampleScore.kt`** — Built-in "Ode to Joy" sample score.
 
@@ -80,10 +80,10 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
 - **`AppTheme.kt`** — `ThemeMode` (`SYSTEM`, `DARK`, `LIGHT`), `ThemePalette` (`SLATE`, `SAGE`, `AMBER`, `PLUM`, `DYNAMIC`), and `PianoTrainerTheme`.
 - **`ScoreLibraryScreen.kt`**, **`ScoreLibraryCards.kt`**, **`FolderDialogs.kt`**, & **`DrillsDialog.kt`** — M3E landscape library grid (with drag-and-drop folder moving), search/sort, card components (`FolderCard`, `ScoreCard`, `BreadcrumbChip`, `MidiStatusPill`), nested folder dialogs, and configurable drill generator dialog.
 - **`PracticeScreen.kt`** — Practice screen state, live MIDI collector delegating to `PracticeSessionCoordinator`, Tempo Guide playback coroutine, audio/MIDI-out routing, and modal sheets/dialogs.
-- **`PracticeChrome.kt`** — Extracted UI chrome for `PracticeScreen`: `PracticeTopBar`, `PracticeTempoBar`, `PracticeBottomReadout` (with live `ChordDetector` readout), `FingeringEditorDialog`, `RenameScoreDialog`, `QuickPracticeSettingsDialog`.
-- **`SheetMusicView.kt`**, **`SheetMusicDrawing.kt`**, & **`SheetMusicStyle.kt`** — Stationary 4-measure grand-staff `Canvas` renderer (`Bravura.otf` SMuFL) split into composable/gestures (`SheetMusicView`), `DrawScope` engraving helpers (`SheetMusicDrawing`), and palettes/SMuFL constants/anchor models (`SheetMusicStyle`).
-- **`PianoKeyboardView.kt`** — Interactive 88-key visualizer with velocity coloring & expected-note highlights.
-- **`GlobalSettingsSheet.kt`** — Global settings bottom sheet (Minimum Hit Velocity cutoff slider, Note Duration Tracking toggle, Appearance mode, M3E palettes, White/Dark Sheet Paper) plus `SettingsGearButton`.
+- **`PracticeChrome.kt`** — Extracted UI chrome for `PracticeScreen`: `PracticeTopBar` (segmented `[ ◀ | Repeat | ▶ ]` bar), `PracticeTempoBar` (with one-tap `✕` dismiss), `PracticeBottomReadout` (with live `ChordDetector` readout + `SustainPedalIndicator`), `EditFingeringDialog`, `RenameScoreDialog`, `QuickPracticeSettingsDialog`.
+- **`SheetMusicView.kt`**, **`SheetMusicDrawing.kt`**, & **`SheetMusicStyle.kt`** — Stationary 4-measure grand-staff `Canvas` renderer (`Bravura.otf` SMuFL, curly brace) split into composable/gestures (`SheetMusicView`), `DrawScope` engraving helpers (`SheetMusicDrawing`), and palettes/SMuFL constants/anchor models (`SheetMusicStyle`).
+- **`PianoKeyboardView.kt`** — Interactive 88-key visualizer (`C2`–`C7` octave labels) with velocity coloring & expected-note highlights.
+- **`GlobalSettingsSheet.kt`** — Global settings bottom sheet (Minimum Hit Velocity cutoff slider, Note Duration Tracking toggle, Simple Mode Pedal Indicator toggle, Appearance mode, M3E palettes, White/Dark Sheet Paper), shared `SettingSwitchRow`, and `SettingsGearButton`.
 - **`PracticeToolsSheet.kt`**, **`TrackAssignmentSheet.kt`**, **`TroubleSpotsSheet.kt`**, **`RecordingsSheet.kt`**, **`MidiConnectionSheet.kt`**, **`VoicePickerSheet.kt`** — Secondary modal bottom sheets.
 
 ---
@@ -107,11 +107,13 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
 ## 4. Critical Invariants & Gotchas
 
 1. **Never rebuild `PracticeEngine` for visual-only toggles:** `AutoFingering` and `fingeringOverrides` are applied as display overlays via `PracticeSessionCoordinator.applyFingeringOverlays(...)` in `PracticeScreen.kt` (`displaySteps`), NOT baked into `PreparedScore`, so toggling them never resets jumps, active Repeat loops, or hand filters.
-2. **Use `rememberUpdatedState` inside `LaunchedEffect(engine, midiManager)`:** Live settings like `minHitVelocity` must be read through `rememberUpdatedState` so changing a slider never restarts the MIDI collector.
-3. **Android MIDI port naming is inverted from intuition:** `openOutputPort(0)` reads MIDI *from* the keyboard; `openInputPort(0)` sends MIDI *to* the keyboard's speakers.
-4. **Material 3 `1.5.0` APIs (zero deprecation warnings):**
-   - Use `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))` (not `rememberModalBottomSheetState`).
+2. **Use `rememberUpdatedState` inside long-running `LaunchedEffect` loops:** Live settings like `minHitVelocity` (in `LaunchedEffect(engine, midiManager)`) and `tempoPercent` (in Tempo Guide playback and metronome loops) must be read through `rememberUpdatedState` so dragging a slider never restarts the collector or playback coroutine.
+3. **Pause playback & silence audio on background:** Both `PracticeScreen` and `RecordingsSheet` observe `ON_PAUSE`/`ON_STOP` via `LifecycleEventObserver` to stop playback and call `SimplePianoSynth.silenceImmediately()` + `sendAllNotesOff()` so backgrounding never leaves notes stuck or loops firing.
+4. **Android MIDI port naming is inverted from intuition:** `openOutputPort(0)` reads MIDI *from* the keyboard; `openInputPort(0)` sends MIDI *to* the keyboard's speakers.
+5. **Material 3 `1.5.0` APIs & pure M3 chrome (zero deprecation warnings):**
+   - Use `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))` + `LaunchedEffect(Unit) { sheetState.expand() }` (not `rememberModalBottomSheetState`).
    - Use `Slider(state = sliderState, onValueChange = { sliderState.value = it; ... })` with `SliderState(value = ..., trackRange = ...)` (parameter is **`trackRange`**, not `valueRange`).
-5. **BLE-MIDI survival across rotation & incoming intents:** `MainActivity` is locked to `sensorLandscape` with `configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"` and `launchMode="singleTop"`.
-6. **In-place APK updates only:** Always install with `pm install -r` (never `pm uninstall`) using the persistent debug keystore secret (`ANDROID_DEBUG_KEYSTORE_B64`), so user imports, folders, takes, and prefs survive upgrades.
-7. **Unit tests (`app/src/test/`):** 17 JUnit4 suites cover MIDI parsing/recording, all 3 importers, notation/rests/offsets/accidentals/`8va`, practice engine, `PracticeSessionCoordinator`, chord detector, drill generator, auto-fingering, folders, insights, coach, rhythm tracker, and piano synth. Run in CI via `gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon` (~1m15s).
+   - Keep all non-Canvas UI chrome on `MaterialTheme.colorScheme` tokens (no hardcoded dark-hex `Color(0x...)`), using `Switch` for binary toggles and `SingleChoiceSegmentedButtonRow` for mutually exclusive choices.
+6. **BLE-MIDI survival across rotation & incoming intents:** `MainActivity` is locked to `sensorLandscape` with `configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"` and `launchMode="singleTop"`.
+7. **In-place APK updates only:** Always install with `pm install -r` (never `pm uninstall`) using the persistent debug keystore secret (`ANDROID_DEBUG_KEYSTORE_B64`), so user imports, folders, takes, and prefs survive upgrades.
+8. **Unit tests (`app/src/test/`):** 17 JUnit4 suites cover MIDI parsing/recording, all 3 importers, notation/rests/offsets/accidentals/`8va`, practice engine, `PracticeSessionCoordinator`, chord detector, drill generator, auto-fingering, folders, insights, coach, rhythm tracker, and piano synth. Run in CI via `gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon` (~1m30s).

@@ -71,7 +71,7 @@ piano-trainer/
 │   ├── fdroid.md            # F-Droid submission guide and draft metadata recipe
 │   ├── file-formats.md      # MIDI / MusicXML / MuseScore format notes
 │   ├── roadmap.md           # Implemented feature inventory & remaining roadmap
-│   └── screenshots/         # Status-bar-free tablet screenshots
+│   └── screenshots/         # Landscape tablet screenshots
 └── app/
     ├── build.gradle.kts     # AGP 9.1.0, Compose M3E 1.5.0, ktmidi 0.12.0, R8 release config
     ├── proguard-rules.pro   # R8 keep rules
@@ -79,6 +79,7 @@ piano-trainer/
         ├── main/
         │   ├── AndroidManifest.xml       # sensorLandscape, configChanges, ACTION_VIEW/SEND filters
         │   ├── assets/fonts/Bravura.otf  # Bundled SMuFL music font (+ OFL.txt)
+        │   ├── assets/synth/             # Bundled Salamander / MDA synth data (+ LICENSES.txt)
         │   └── kotlin/dev/daz/pianotrainer/  # MainActivity, midi/, audio/, score/, ui/
         └── test/kotlin/dev/daz/pianotrainer/ # 17 JUnit4 unit test suites
 ```
@@ -93,8 +94,8 @@ This Termux environment has `openjdk-17` (`17.0.21.1`), `openjdk-21` (`21.0.13.1
 
 1. **GitHub Actions (recommended):**
    - `ubuntu-latest`, `actions/checkout@v7`, `actions/setup-java@v6` (Temurin JDK 17), `gradle/actions/setup-gradle@v6` (`gradle-version: '9.3.1'`, no `gradlew` wrapper committed), `actions/upload-artifact@v7`.
-   - Every `push` / `pull_request` runs combined `:app:testDebugUnitTest :app:assembleDebug` (~1m15s) for fast iteration.
-   - Pushing a `v*` tag (or manual `workflow_dispatch` with `build_release=true`) builds the R8 Release APK (`~3.7 MB`) and auto-publishes a GitHub Release on tags.
+   - Every `push` / `pull_request` runs combined `:app:testDebugUnitTest :app:assembleDebug` (~1m30s) for fast iteration, and pushes to `main` update the rolling `nightly` GitHub pre-release with the latest Debug APK.
+   - Pushing a `v*` tag (or manual `workflow_dispatch` with `build_release=true`) builds the R8 Release APK (`~5.6 MB`) and auto-publishes a GitHub Release on tags.
    - Pull on tablet with `gh run download` into `$TMPDIR` and install in place via `rish -c 'pm install -r ...'`.
 2. **Local on-device Termux build (optional):**
    - Install `gradle`, `aapt2`, `d8`, `apksigner`, `android-tools` via `pkg`, plus Android SDK `platforms;android-36` and `build-tools`. (`openjdk-17`, `openjdk-21`, and `kotlin` are already installed.)
