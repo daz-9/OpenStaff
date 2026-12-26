@@ -17,15 +17,18 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -251,6 +254,7 @@ private fun GrandStaffSystemRow(
     }
     val measureHitBoxes = remember { mutableListOf<Pair<Int, Rect>>() }
     val noteHitTargets = remember { mutableListOf<NoteHitTarget>() }
+    var hoveredNote by remember { mutableStateOf<NoteEvent?>(null) }
     val currentIsSelectingLoop by rememberUpdatedState(isSelectingLoop)
     val currentOnMeasureTapped by rememberUpdatedState(onMeasureTapped)
     val currentOnNoteLongPressed by rememberUpdatedState(onNoteLongPressed)
@@ -272,6 +276,28 @@ private fun GrandStaffSystemRow(
             .height(rowHeightDp)
             .background(palette.background)
             .pointerHoverIcon(PointerIcon.Hand)
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        when (event.type) {
+                            PointerEventType.Move -> {
+                                val pos = event.changes.firstOrNull()?.position
+                                hoveredNote = if (pos != null) {
+                                    noteHitTargets
+                                        .minByOrNull { (it.center - pos).getDistance() }
+                                        ?.takeIf { (it.center - pos).getDistance() <= it.radius * 1.15f }
+                                        ?.noteEvent
+                                } else {
+                                    null
+                                }
+                            }
+                            PointerEventType.Exit -> hoveredNote = null
+                            else -> Unit
+                        }
+                    }
+                }
+            }
             .onSecondaryClick { offset ->
                 val nearest = noteHitTargets
                     .minByOrNull { (it.center - offset).getDistance() }
@@ -695,5 +721,27 @@ private fun GrandStaffSystemRow(
         val sysEndTick = (measureStartByNum[lastM] ?: sysStartTick) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
         drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, headerX + sysMeasures.size * measureWidth, dynamicsY, staffSpacing, palette, ::tickToSystemX)
         drawPedalMarkings(score.pedalMarkings, sysStartTick, sysEndTick, headerX, rightMargin, pedalY, staffSpacing, hasBravura, palette, musicPaint, ::tickToSystemX)
+
+        // Subtle mouse-hover highlight ring around hovered notehead
+        val hovered = hoveredNote
+        if (hovered != null) {
+            val target = noteHitTargets.firstOrNull {
+                it.noteEvent.pitch == hovered.pitch && it.noteEvent.startTick == hovered.startTick
+            }
+            if (target != null) {
+                val ringRadius = noteRx * 1.75f
+                drawCircle(
+                    color = palette.noteExpected.copy(alpha = 0.22f),
+                    radius = ringRadius,
+                    center = target.center,
+                )
+                drawCircle(
+                    color = palette.noteExpected.copy(alpha = 0.8f),
+                    radius = ringRadius,
+                    center = target.center,
+                    style = Stroke(width = 2.2f),
+                )
+            }
+        }
     }
 }

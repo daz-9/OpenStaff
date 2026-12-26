@@ -23,6 +23,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -44,6 +46,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -93,21 +99,40 @@ internal fun PracticeTopBar(
             modifier = Modifier.weight(1f),
         ) {
             TextButton(onClick = onBackToLibrary) {
-                Text("← Scores", color = MaterialTheme.colorScheme.primary)
+                Icon(
+                    imageVector = AppIcons.ArrowBack,
+                    contentDescription = "Back to Scores",
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Scores", color = MaterialTheme.colorScheme.primary)
             }
             Column(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(onClick = onOpenRename)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
-                Text(
-                    text = "$scoreTitle ✎",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = scoreTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        imageVector = AppIcons.Edit,
+                        contentDescription = "Rename score",
+                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 val handSuffix = when (handFilter) {
                     PracticeHandFilter.BOTH -> ""
                     PracticeHandFilter.RIGHT -> " · Right"
@@ -161,7 +186,12 @@ internal fun PracticeTopBar(
                         onClick = onPreviousMeasure,
                         shape = RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50),
                     ) {
-                        Text("◀", color = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            imageVector = AppIcons.ChevronLeft,
+                            contentDescription = "Previous bar",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -183,7 +213,12 @@ internal fun PracticeTopBar(
                     }
                     if (activeLoopRange != null) {
                         TextButton(onClick = onClearLoop) {
-                            Text("×", color = MaterialTheme.colorScheme.error)
+                            Icon(
+                                imageVector = AppIcons.Close,
+                                contentDescription = "Clear loop",
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                     Box(
@@ -196,7 +231,12 @@ internal fun PracticeTopBar(
                         onClick = onNextMeasure,
                         shape = RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50),
                     ) {
-                        Text("▶", color = MaterialTheme.colorScheme.onSurface)
+                        Icon(
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = "Next bar",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                 }
                 val playCorner by animateDpAsState(
@@ -208,9 +248,17 @@ internal fun PracticeTopBar(
                     selected = isTempoPlaying,
                     onClick = onTogglePlay,
                     shape = RoundedCornerShape(playCorner),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isTempoPlaying) AppIcons.Stop else AppIcons.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isTempoPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        )
+                    },
                     label = {
                         Text(
-                            if (isTempoPlaying) "■ Stop" else "Play",
+                            if (isTempoPlaying) "Stop" else "Play",
                             color = if (isTempoPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         )
                     },
@@ -224,9 +272,17 @@ internal fun PracticeTopBar(
                     selected = isRecording,
                     onClick = onToggleRecord,
                     shape = RoundedCornerShape(recCorner),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.RecordDot,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
                     label = {
                         Text(
-                            if (isRecording) "● ${formatDuration(recordingElapsedSec)}" else "● Rec",
+                            if (isRecording) formatDuration(recordingElapsedSec) else "Rec",
                             color = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         )
                     },
@@ -294,12 +350,19 @@ internal fun PracticeTempoBar(
             onClick = onToggleSynthAudio,
             label = { Text(if (synthAudioEnabled) "Sound On" else "Sound Off") },
         )
+        val haptic = LocalHapticFeedback.current
         if (synthAudioEnabled && !(sendToPiano && canSendMidi)) {
             OutlinedButton(
                 onClick = onTogglePianoVoice,
                 shape = RoundedCornerShape(50),
             ) {
-                Text("${pianoVoice.displayName} ▾")
+                Text(pianoVoice.displayName)
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = AppIcons.ArrowDropDown,
+                    contentDescription = "Choose instrument voice",
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
         FilterChip(
@@ -320,11 +383,28 @@ internal fun PracticeTempoBar(
                 .clip(CircleShape)
                 .background(if (beatPulseOn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
         )
-        Text(
-            text = "Speed: $tempoPercent% (${(initialBpm * tempoPercent / 100.0).toInt()} BPM)",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                    if (tempoPercent == 100) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.surfaceContainerHighest,
+                )
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable {
+                    if (tempoPercent != 100) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onTempoPercentChange(100)
+                    }
+                }
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = "$tempoPercent% · ${(initialBpm * tempoPercent / 100.0).toInt()} BPM",
+                style = MaterialTheme.typography.labelLarge,
+                color = if (tempoPercent == 100) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (rhythmSummary.sampleCount > 0) {
             Text(
                 text = rhythmSummary.formatCompact(),
@@ -355,17 +435,28 @@ internal fun PracticeTempoBar(
         }
         Slider(
             state = tempoSliderState,
-            onValueChange = {
-                tempoSliderState.value = it
-                onTempoPercentChange(((it.toInt() / 5) * 5).coerceIn(25, 120))
+            onValueChange = { raw ->
+                val snapped = if (raw in 96f..104f) {
+                    100
+                } else {
+                    (kotlin.math.round(raw / 5f).toInt() * 5).coerceIn(25, 120)
+                }
+                tempoSliderState.value = if (snapped == 100) 100f else raw
+                if (snapped != tempoPercent) {
+                    if (snapped == 100) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    onTempoPercentChange(snapped)
+                }
             },
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onDismiss) {
-            Text(
-                text = "✕",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        IconButton(onClick = onDismiss) {
+            Icon(
+                imageVector = AppIcons.Close,
+                contentDescription = "Hide tempo bar",
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -622,7 +713,14 @@ internal fun QuickPracticeSettingsDialog(
                         FilterChip(
                             selected = isTempoPlaying,
                             onClick = onTogglePlay,
-                            label = { Text(if (isTempoPlaying) "■ Stop" else "▶ Play") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isTempoPlaying) AppIcons.Stop else AppIcons.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = { Text(if (isTempoPlaying) "Stop" else "Play") },
                         )
                         FilterChip(
                             selected = simpleMode,

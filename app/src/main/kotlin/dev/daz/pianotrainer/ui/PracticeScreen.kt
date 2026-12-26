@@ -37,12 +37,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -359,6 +361,7 @@ fun PracticeScreen(
         }
     }
 
+    val haptic = LocalHapticFeedback.current
     val practiceFocusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         runCatching { practiceFocusRequester.requestFocus() }
@@ -449,6 +452,7 @@ fun PracticeScreen(
                 onConfirmLoop = {
                     val r = pendingLoopRange
                     if (r != null) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         engine.setMeasureLoop(r.first, r.last)
                         snapshot = engine.snapshot()
                     }
@@ -463,6 +467,7 @@ fun PracticeScreen(
                     snapshot = engine.snapshot()
                 },
                 onStartLoopSelection = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     pendingLoopRange = activeLoopRange ?: (snapshot.currentMeasure..snapshot.currentMeasure)
                     isSelectingLoop = true
                 },
@@ -558,12 +563,18 @@ fun PracticeScreen(
                 isSelectingLoop = isSelectingLoop,
                 pendingLoopRange = pendingLoopRange,
                 activeLoopRange = activeLoopRange,
-                onMeasureTapped = ::handleMeasureTap,
+                onMeasureTapped = { bar ->
+                    if (isSelectingLoop) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    handleMeasureTap(bar)
+                },
                 onNoteLongPressed = { noteEvent -> editingFingeringNote = noteEvent },
                 onDoubleTap = {
                     if (!isSelectingLoop) showQuickSettings = true
                 },
                 onTripleTap = { tappedBar ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val startBar = tappedBar ?: snapshot.currentMeasure
                     pendingLoopRange = activeLoopRange ?: (startBar..startBar)
                     isSelectingLoop = true

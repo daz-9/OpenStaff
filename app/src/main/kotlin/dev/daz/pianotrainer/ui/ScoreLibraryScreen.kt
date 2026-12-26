@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -31,18 +32,23 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -63,6 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -93,6 +101,7 @@ fun ScoreLibraryScreen(
     folderState: FolderState,
     currentFolderId: String?,
     importStatus: String?,
+    onConsumeImportStatus: () -> Unit = {},
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     onNavigateFolder: (String?) -> Unit,
@@ -110,6 +119,8 @@ fun ScoreLibraryScreen(
 ) {
     val connectedDevice by midiManager.connectedDevice.collectAsState()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
     val libraryPrefs = remember(context) { ScorePrefsRepository(context) }
     var filterImportedOnly by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -130,6 +141,22 @@ fun ScoreLibraryScreen(
     var draggingScore by remember { mutableStateOf<StoredScoreEntry?>(null) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(hoveredFolderId) {
+        if (hoveredFolderId != null) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    LaunchedEffect(importStatus) {
+        if (!importStatus.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(
+                message = importStatus,
+                duration = SnackbarDuration.Short,
+            )
+            onConsumeImportStatus()
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -167,7 +194,7 @@ fun ScoreLibraryScreen(
         }
     }
 
-    Surface(
+    Scaffold(
         modifier = Modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
@@ -180,11 +207,13 @@ fun ScoreLibraryScreen(
                     false
                 }
             },
-        color = MaterialTheme.colorScheme.background,
-    ) {
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
                 .safeDrawingPadding()
                 .padding(horizontal = 28.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -277,7 +306,13 @@ fun ScoreLibraryScreen(
                         shape = RoundedCornerShape(14.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
-                        Text("↑ Up")
+                        Icon(
+                            imageVector = AppIcons.ArrowUpward,
+                            contentDescription = "Up to parent folder",
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Up")
                     }
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -317,25 +352,21 @@ fun ScoreLibraryScreen(
                     }
                 }
 
-                if (importStatus != null) {
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = importStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.tertiary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                } else {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+                Spacer(modifier = Modifier.weight(1f))
 
                 Box {
                     FilterChip(
                         selected = sortOption != ScoreSortOption.RECENT,
                         onClick = { sortMenuExpanded = true },
                         shape = RoundedCornerShape(16.dp),
-                        label = { Text("Sort: ${sortOption.shortLabel} ▾") },
+                        label = { Text("Sort: ${sortOption.shortLabel}") },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = AppIcons.ArrowDropDown,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
                     )
                     DropdownMenu(
                         expanded = sortMenuExpanded,
@@ -343,9 +374,21 @@ fun ScoreLibraryScreen(
                     ) {
                         ScoreSortOption.entries.forEach { option ->
                             DropdownMenuItem(
+                                leadingIcon = if (option == sortOption) {
+                                    {
+                                        Icon(
+                                            imageVector = AppIcons.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
                                 text = {
                                     Text(
-                                        text = if (option == sortOption) "✓ ${option.menuLabel}" else option.menuLabel,
+                                        text = option.menuLabel,
                                         fontWeight = if (option == sortOption) FontWeight.SemiBold else FontWeight.Normal,
                                     )
                                 },
@@ -441,6 +484,7 @@ fun ScoreLibraryScreen(
                                         if (childFolders.isEmpty()) return@pointerInput
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = { startOffset ->
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 draggingScore = entry
                                                 dragPointerRoot = cardRootOrigin + startOffset
                                                 hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
@@ -453,6 +497,7 @@ fun ScoreLibraryScreen(
                                             onDragEnd = {
                                                 val target = hoveredFolderId
                                                 if (target != null) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                     onMoveScore(entry.id, target)
                                                 }
                                                 draggingScore = null

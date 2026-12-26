@@ -217,6 +217,7 @@ class MainActivity : ComponentActivity() {
                                 folderState = folderState,
                                 currentFolderId = currentFolderId,
                                 importStatus = importStatus,
+                                onConsumeImportStatus = { importStatus = null },
                                 isRefreshing = isRefreshingLibrary,
                                 onRefresh = {
                                     if (!isRefreshingLibrary) {
