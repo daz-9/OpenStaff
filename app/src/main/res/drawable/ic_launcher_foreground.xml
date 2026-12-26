@@ -4,26 +4,61 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Five horizontal staff lines (adaptive icon safe zone x=24..84, centered at y=54) -->
-    <path
-        android:strokeColor="#FAF8F3"
-        android:strokeWidth="2.4"
-        android:strokeLineCap="round"
-        android:pathData="M24,39 L84,39 M24,46.5 L84,46.5 M24,54 L84,54 M24,61.5 L84,61.5 M24,69 L84,69" />
 
-    <!-- Subtle knock-out halo so the open notehead cuts cleanly across the middle lines -->
+    <!-- Dark slate book cover / outer backing -->
+    <path
+        android:fillColor="#26354D"
+        android:pathData="M24,36.5 Q24,34 26.5,34 L48.5,35.5 Q52.5,36.2 54,38.2 Q55.5,36.2 59.5,35.5 L81.5,34 Q84,34 84,36.5 L84,71.5 Q84,74 81.5,74 L58.2,74 Q56.2,75.4 54,75.4 Q51.8,75.4 49.8,74 L26.5,74 Q24,74 24,71.5 Z" />
+
+    <!-- Subtle warm page-stack shadow under the open pages -->
+    <path
+        android:fillColor="#E3DDD1"
+        android:pathData="M26.8,37.8 Q38.5,33.5 54,39.2 L54,72.4 Q39.5,68.2 26.8,71.5 Z" />
+    <path
+        android:fillColor="#DED7CA"
+        android:pathData="M81.2,37.8 Q69.5,33.5 54,39.2 L54,72.4 Q68.5,68.2 81.2,71.5 Z" />
+
+    <!-- Left ivory cream page -->
+    <path
+        android:fillColor="#FAF8F3"
+        android:pathData="M27,36.2 Q39.5,31.5 54,37.8 L54,69.8 Q39.5,65.2 27,69.2 Z" />
+
+    <!-- Right ivory cream page (clean subtle shading) -->
+    <path
+        android:fillColor="#F4F1EA"
+        android:pathData="M81,36.2 Q68.5,31.5 54,37.8 L54,69.8 Q68.5,65.2 81,69.2 Z" />
+
+    <!-- Center spine fold crease -->
+    <path
+        android:strokeColor="#D5CEC0"
+        android:strokeWidth="1.2"
+        android:pathData="M54,37.8 L54,69.8" />
+
+    <!-- Subtle staff lines on left page (4 gentle curved lines) -->
+    <path
+        android:strokeColor="#CBD2DD"
+        android:strokeWidth="1.15"
+        android:strokeLineCap="round"
+        android:pathData="M31.5,43.8 Q41,40.8 50.2,44.2 M31.5,49.8 Q41,46.8 50.2,50.2 M31.5,55.8 Q41,52.8 50.2,56.2 M31.5,61.8 Q41,58.8 50.2,62.2" />
+
+    <!-- Subtle staff lines on right page (4 gentle curved lines, no note) -->
+    <path
+        android:strokeColor="#CBD2DD"
+        android:strokeWidth="1.15"
+        android:strokeLineCap="round"
+        android:pathData="M57.8,44.2 Q67,40.8 76.5,43.8 M57.8,50.2 Q67,46.8 76.5,49.8 M57.8,56.2 Q67,52.8 76.5,55.8 M57.8,62.2 Q67,58.8 76.5,61.8" />
+
+    <!-- Classic sculpted treble clef centered on the left page -->
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-14">
+        android:pivotX="0"
+        android:pivotY="0"
+        android:translateX="38.3"
+        android:translateY="51.4"
+        android:scaleX="0.185"
+        android:scaleY="0.185">
         <path
-            android:fillColor="#162030"
-            android:pathData="M54,40 A17,14 0,1 0,54 68 A17,14 0,1 0,54 40 Z" />
-        <!-- Bold open (hollow) notehead: "Open" + "Staff" -->
-        <path
-            android:strokeColor="#5BA4FC"
-            android:strokeWidth="5.4"
-            android:fillColor="#00000000"
-            android:pathData="M54,43.5 A13.2,10.5 0,1 0,54 64.5 A13.2,10.5 0,1 0,54 43.5 Z" />
+            android:fillColor="#478AF6"
+            android:fillType="evenOdd"
+            android:pathData="M6.8,-66 C2,-66 -4,-58 -4,-45 C-4,-34 -1,-21 2,-10 C-10,-2 -20,10 -20,25 C-20,41 -8,52 9,52 C14,52 19,51 23,49 L25,62 C26,68 23,74 16,74 C12,74 9,72 9,68 C9,65 11,63 14,62 C11,59 7,58 3,58 C-4,58 -9,64 -9,70 C-9,79 -1,84 12,84 C27,84 35,74 33,59 L31,45 C39,39 44,30 44,19 C44,5 33,-6 18,-6 C15,-6 12,-6 10,-5 L6,-19 C16,-29 22,-42 22,-54 C22,-62 15,-66 6.8,-66 Z M9,-54 C12,-54 14,-51 14,-47 C14,-39 9,-31 2,-25 C0,-32 -1,-39 -1,-44 C-1,-50 3,-54 9,-54 Z M13,5 C23,5 32,12 32,22 C32,29 28,35 21,39 L13,5 Z M6,7 L13,43 C11,44 9,44 7,44 C-4,44 -10,36 -10,25 C-10,16 -3,9 6,7 Z" />
     </group>
 </vector>
