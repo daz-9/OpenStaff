@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -115,13 +116,10 @@ class MainActivity : ComponentActivity() {
             var showPedalInSimpleMode by remember { mutableStateOf(prefsRepository.loadShowPedalInSimpleMode()) }
 
             LaunchedEffect(Unit) {
-                val startMs = System.currentTimeMillis()
                 val loadedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
                 val loadedFolders = withContext(Dispatchers.IO) { folderRepository.load() }
                 scores = loadedScores
                 folderState = loadedFolders
-                val elapsed = System.currentTimeMillis() - startMs
-                if (elapsed < 420L) delay(420L - elapsed)
                 isInitialLoading = false
             }
 
@@ -134,21 +132,28 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(incomingUri) {
                 val uri = incomingUri ?: return@LaunchedEffect
                 pendingIncomingUri.value = null
-                loadingMessage = "Importing score…"
-                val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uri) }
-                imported.onSuccess { entry ->
-                    scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                    val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
-                    loaded.onSuccess { score ->
-                        activeScore = entry.id to score
-                        importStatus = "Imported \"${entry.title}\""
-                    }.onFailure { err ->
-                        importStatus = "Imported but could not open: ${err.message}"
-                    }
-                }.onFailure { err ->
-                    importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
+                val pillJob = scope.launch {
+                    delay(180L)
+                    loadingMessage = "Importing score…"
                 }
-                loadingMessage = null
+                try {
+                    val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uri) }
+                    imported.onSuccess { entry ->
+                        scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                        val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
+                        loaded.onSuccess { score ->
+                            activeScore = entry.id to score
+                            importStatus = "Imported \"${entry.title}\""
+                        }.onFailure { err ->
+                            importStatus = "Imported but could not open: ${err.message}"
+                        }
+                    }.onFailure { err ->
+                        importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
+                    }
+                } finally {
+                    pillJob.cancel()
+                    loadingMessage = null
+                }
             }
 
             PianoTrainerTheme(
@@ -173,16 +178,33 @@ class MainActivity : ComponentActivity() {
                     AnimatedContent(
                         targetState = if (isInitialLoading) "splash" else activeScore?.first ?: "library",
                         transitionSpec = {
-                            (fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
-                                scaleIn(
-                                    initialScale = 0.97f,
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioNoBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                    ),
-                                )) togetherWith
-                                (fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                                    scaleOut(targetScale = 0.98f))
+                            val openingScore = initialState == "library" && targetState != "library" && targetState != "splash"
+                            val returningToLibrary = targetState == "library" && initialState != "splash"
+                            when {
+                                // Zoom-in / waterdrop bloom into the music sheet
+                                openingScore -> {
+                                    (scaleIn(
+                                        initialScale = 0.86f,
+                                        animationSpec = spring(
+                                            dampingRatio = Spring.DampingRatioLowBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                    ) + fadeIn(animationSpec = tween(130))) togetherWith
+                                        (scaleOut(
+                                            targetScale = 1.04f,
+                                            animationSpec = tween(110),
+                                        ) + fadeOut(animationSpec = tween(100)))
+                                }
+                                // Snappy, near-instant return to the library
+                                returningToLibrary -> {
+                                    fadeIn(animationSpec = tween(65)) togetherWith
+                                        fadeOut(animationSpec = tween(75))
+                                }
+                                else -> {
+                                    fadeIn(animationSpec = tween(120)) togetherWith
+                                        fadeOut(animationSpec = tween(90))
+                                }
+                            }
                         },
                         label = "rootScreenTransition",
                     ) { screenKey ->
@@ -267,37 +289,51 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onImportUri = { uri ->
                                     scope.launch {
-                                        loadingMessage = "Importing score…"
-                                        val result = withContext(Dispatchers.IO) {
-                                            scoreRepository.importFromUri(uri)
+                                        val pillJob = scope.launch {
+                                            delay(180L)
+                                            loadingMessage = "Importing score…"
                                         }
-                                        result.onSuccess { entry ->
-                                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                            // Import directly into the currently open folder.
-                                            if (currentFolderId != null) {
-                                                updateFolders(FolderTree.moveScore(folderState, entry.id, currentFolderId))
+                                        try {
+                                            val result = withContext(Dispatchers.IO) {
+                                                scoreRepository.importFromUri(uri)
                                             }
-                                            importStatus = "Imported \"${entry.title}\""
-                                        }.onFailure { err ->
-                                            importStatus = "Import failed: ${err.message ?: "invalid score file"}"
+                                            result.onSuccess { entry ->
+                                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                                // Import directly into the currently open folder.
+                                                if (currentFolderId != null) {
+                                                    updateFolders(FolderTree.moveScore(folderState, entry.id, currentFolderId))
+                                                }
+                                                importStatus = "Imported \"${entry.title}\""
+                                            }.onFailure { err ->
+                                                importStatus = "Import failed: ${err.message ?: "invalid score file"}"
+                                            }
+                                        } finally {
+                                            pillJob.cancel()
+                                            loadingMessage = null
                                         }
-                                        loadingMessage = null
                                     }
                                 },
                                 onOpenScore = { entry: StoredScoreEntry ->
                                     scope.launch {
-                                        loadingMessage = "Opening ${entry.title}…"
-                                        val loaded = withContext(Dispatchers.IO) {
-                                            runCatching { scoreRepository.loadScore(entry.id) }
+                                        val pillJob = scope.launch {
+                                            delay(180L)
+                                            loadingMessage = "Opening ${entry.title}…"
                                         }
-                                        loaded.onSuccess { score ->
-                                            prefsRepository.markScoreOpened(entry.id)
-                                            activeScore = entry.id to score
-                                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                        }.onFailure { err ->
-                                            importStatus = "Could not open score: ${err.message}"
+                                        try {
+                                            val loaded = withContext(Dispatchers.IO) {
+                                                runCatching { scoreRepository.loadScore(entry.id) }
+                                            }
+                                            loaded.onSuccess { score ->
+                                                prefsRepository.markScoreOpened(entry.id)
+                                                activeScore = entry.id to score
+                                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                            }.onFailure { err ->
+                                                importStatus = "Could not open score: ${err.message}"
+                                            }
+                                        } finally {
+                                            pillJob.cancel()
+                                            loadingMessage = null
                                         }
-                                        loadingMessage = null
                                     }
                                 },
                                 onDeleteScore = { entry ->
