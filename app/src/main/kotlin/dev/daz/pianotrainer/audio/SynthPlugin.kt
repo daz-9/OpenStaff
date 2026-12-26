@@ -64,16 +64,6 @@ data class AudioEffectEntry(
 object SynthRegistry {
     val engines: List<SynthEngineEntry> = listOf(
         SynthEngineEntry(
-            id = "additive_grand",
-            displayName = "Grand",
-            create = { sr -> PianoSynthCore(sampleRate = sr, voice = PianoVoice.GRAND) },
-        ),
-        SynthEngineEntry(
-            id = "additive_felt",
-            displayName = "Felt",
-            create = { sr -> PianoSynthCore(sampleRate = sr, voice = PianoVoice.FELT) },
-        ),
-        SynthEngineEntry(
             id = "fm_epiano",
             displayName = "DX7 FM EP",
             create = { sr -> FmEPianoEngine(sampleRate = sr) },

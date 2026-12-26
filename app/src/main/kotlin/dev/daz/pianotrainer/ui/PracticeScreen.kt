@@ -113,7 +113,7 @@ fun PracticeScreen(
 
     var pianoVoice by remember {
         mutableStateOf(
-            runCatching { PianoVoice.valueOf(globalPrefs.loadPianoVoice()) }.getOrDefault(PianoVoice.MDA_PIANO),
+            runCatching { PianoVoice.valueOf(globalPrefs.loadPianoVoice()) }.getOrDefault(PianoVoice.PF_SALAMANDER),
         )
     }
     var reverbEnabled by remember { mutableStateOf(globalPrefs.loadReverbEnabled()) }

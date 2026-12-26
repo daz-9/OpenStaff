@@ -121,7 +121,7 @@ fun RecordingsSheet(
     onSendNoteOn: (pitch: Int, velocity: Int) -> Unit = { _, _ -> },
     onSendNoteOff: (pitch: Int) -> Unit = {},
     onSendAllNotesOff: () -> Unit = {},
-    initialVoice: PianoVoice = PianoVoice.GRAND,
+    initialVoice: PianoVoice = PianoVoice.PF_SALAMANDER,
     onVoiceChange: (PianoVoice) -> Unit = {},
     onRename: (recording: StoredRecording, newName: String) -> Unit,
     onExport: (recording: StoredRecording, destinationUri: android.net.Uri) -> Unit,
