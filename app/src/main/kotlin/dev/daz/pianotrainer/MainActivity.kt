@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
                 val uri = incomingUri ?: return@LaunchedEffect
                 pendingIncomingUri.value = null
                 val pillJob = scope.launch {
-                    delay(180L)
+                    delay(350L)
                     loadingMessage = "Importing score…"
                 }
                 try {
@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                             onImportUri = { uri ->
                                 scope.launch {
                                     val pillJob = scope.launch {
-                                        delay(180L)
+                                        delay(350L)
                                         loadingMessage = "Importing score…"
                                     }
                                     try {
@@ -285,24 +285,15 @@ class MainActivity : ComponentActivity() {
                             onScoreOpenOrigin = { origin -> scoreOpenOrigin = origin },
                             onOpenScore = { entry: StoredScoreEntry ->
                                 scope.launch {
-                                    val pillJob = scope.launch {
-                                        delay(180L)
-                                        loadingMessage = "Opening ${entry.title}…"
+                                    val loaded = withContext(Dispatchers.IO) {
+                                        runCatching { scoreRepository.loadScore(entry.id) }
                                     }
-                                    try {
-                                        val loaded = withContext(Dispatchers.IO) {
-                                            runCatching { scoreRepository.loadScore(entry.id) }
-                                        }
-                                        loaded.onSuccess { score ->
-                                            prefsRepository.markScoreOpened(entry.id)
-                                            activeScore = entry.id to score
-                                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                                        }.onFailure { err ->
-                                            importStatus = "Could not open score: ${err.message}"
-                                        }
-                                    } finally {
-                                        pillJob.cancel()
-                                        loadingMessage = null
+                                    loaded.onSuccess { score ->
+                                        prefsRepository.markScoreOpened(entry.id)
+                                        activeScore = entry.id to score
+                                        scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                    }.onFailure { err ->
+                                        importStatus = "Could not open score: ${err.message}"
                                     }
                                 }
                             },
