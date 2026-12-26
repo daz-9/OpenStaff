@@ -1,9 +1,17 @@
 package dev.daz.pianotrainer.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +41,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
@@ -60,6 +69,8 @@ internal fun BreadcrumbChip(
     isCurrent: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
@@ -67,7 +78,21 @@ internal fun BreadcrumbChip(
                 if (isCurrent) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceVariant,
             )
-            .clickable(enabled = !isCurrent, onClick = onClick)
+            .then(
+                if (isHovered && !isCurrent) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp))
+                } else {
+                    Modifier
+                },
+            )
+            .hoverable(interactionSource)
+            .then(if (!isCurrent) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(
+                enabled = !isCurrent,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Text(
@@ -92,29 +117,62 @@ internal fun FolderCard(
     onRename: () -> Unit,
     onMove: () -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = when {
+            isDropTarget -> 1.03f
+            isPressed -> 0.985f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "folderCardScale",
+    )
+    val cardCorner by animateDpAsState(
+        targetValue = if (isPressed || isDropTarget) 18.dp else 24.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "folderCardCorner",
+    )
     val countParts = buildList {
         if (scoreCount > 0) add(if (scoreCount == 1) "1 score" else "$scoreCount scores")
         if (subfolderCount > 0) add(if (subfolderCount == 1) "1 folder" else "$subfolderCount folders")
     }
     val subtitle = if (countParts.isEmpty()) "Empty" else countParts.joinToString(" · ")
+    val shape = RoundedCornerShape(cardCorner)
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(148.dp)
+            .graphicsLayer {
+                scaleX = cardScale
+                scaleY = cardScale
+            }
             .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
-            .clip(RoundedCornerShape(24.dp))
+            .clip(shape)
             .background(
                 if (isDropTarget) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
             )
             .then(
-                if (isDropTarget) Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp))
-                else Modifier,
+                when {
+                    isDropTarget -> Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, shape)
+                    isHovered -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), shape)
+                    else -> Modifier
+                },
             )
-            .clickable(onClick = onOpen)
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .onSecondaryClick(folder.id) { menuExpanded = true }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onOpen,
+            )
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -197,15 +255,47 @@ internal fun ScoreCard(
     dragModifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isHovered by interactionSource.collectIsHoveredAsState()
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "scoreCardScale",
+    )
+    val cardCorner by animateDpAsState(
+        targetValue = if (isPressed || isDragging) 18.dp else 24.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "scoreCardCorner",
+    )
+    val shape = RoundedCornerShape(cardCorner)
 
     Column(
         modifier = dragModifier
             .fillMaxWidth()
             .height(148.dp)
-            .graphicsLayer { alpha = if (isDragging) 0.45f else 1f }
-            .clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onOpen)
+            .graphicsLayer {
+                alpha = if (isDragging) 0.45f else 1f
+                scaleX = cardScale
+                scaleY = cardScale
+            }
+            .clip(shape)
+            .background(
+                if (isHovered) MaterialTheme.colorScheme.surfaceContainer
+                else MaterialTheme.colorScheme.surfaceContainerLow,
+            )
+            .then(
+                if (isHovered) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), shape)
+                else Modifier,
+            )
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .onSecondaryClick(entry.id) { menuExpanded = true }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onOpen,
+            )
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -304,6 +394,7 @@ internal fun OverflowButton(
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
+            .pointerHoverIcon(PointerIcon.Hand)
             .semantics {
                 contentDescription = "More options for $label"
                 role = Role.Button
@@ -384,6 +475,7 @@ fun MidiStatusPill(
                 }
                 role = Role.Button
             }
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

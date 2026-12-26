@@ -28,12 +28,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,7 +53,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -72,6 +85,7 @@ private sealed interface MoveTarget {
  * Material 3 Expressive (M3E) landscape score library menu with nested folders.
  * Card components and status pills live in [ScoreLibraryCards.kt].
  */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScoreLibraryScreen(
     midiManager: MidiConnectionManager,
@@ -79,6 +93,8 @@ fun ScoreLibraryScreen(
     folderState: FolderState,
     currentFolderId: String?,
     importStatus: String?,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onNavigateFolder: (String?) -> Unit,
     onCreateFolder: (name: String, parentId: String?) -> Unit,
     onRenameFolder: (folderId: String, newName: String) -> Unit,
@@ -152,7 +168,18 @@ fun ScoreLibraryScreen(
     }
 
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown &&
+                    (event.key == Key.F5 || (event.isCtrlPressed && event.key == Key.R))
+                ) {
+                    onRefresh()
+                    true
+                } else {
+                    false
+                }
+            },
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(
@@ -274,18 +301,20 @@ fun ScoreLibraryScreen(
                         }
                     }
                 } else {
-                    FilterChip(
-                        selected = !filterImportedOnly,
-                        onClick = { filterImportedOnly = false },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("All (${scoresHere.size})") },
-                    )
-                    FilterChip(
-                        selected = filterImportedOnly,
-                        onClick = { filterImportedOnly = true },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("Imported (${scoresHere.count { !it.isSample }})") },
-                    )
+                    SingleChoiceSegmentedButtonRow {
+                        SegmentedButton(
+                            selected = !filterImportedOnly,
+                            onClick = { filterImportedOnly = false },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            label = { Text("All (${scoresHere.size})") },
+                        )
+                        SegmentedButton(
+                            selected = filterImportedOnly,
+                            onClick = { filterImportedOnly = true },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            label = { Text("Imported (${scoresHere.count { !it.isSample }})") },
+                        )
+                    }
                 }
 
                 if (importStatus != null) {
@@ -340,85 +369,103 @@ fun ScoreLibraryScreen(
                 )
             }
 
-            if (childFolders.isEmpty() && scoresHere.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (currentFolder != null) {
-                            "This folder is empty — import a score, create a subfolder, or move items here."
-                        } else {
-                            "No scores here yet — tap \"Import Score\" or \"New Folder\"."
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            val pullRefreshState = rememberPullToRefreshState()
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = onRefresh,
+                state = pullRefreshState,
+                indicator = {
+                    PullToRefreshDefaults.LoadingIndicator(
+                        state = pullRefreshState,
+                        isRefreshing = isRefreshing,
+                        modifier = Modifier.align(Alignment.TopCenter),
                     )
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 310.dp),
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    items(childFolders, key = { "folder:${it.id}" }) { folder ->
-                        FolderCard(
-                            folder = folder,
-                            subfolderCount = FolderTree.directSubfolderCount(folderState, folder.id),
-                            scoreCount = FolderTree.directScoreCount(folderState, folder.id, existingScoreIds),
-                            isDropTarget = hoveredFolderId == folder.id,
-                            onBoundsChanged = { rect -> folderBounds[folder.id] = rect },
-                            onOpen = { onNavigateFolder(folder.id) },
-                            onRename = { renamingFolder = folder },
-                            onMove = { movingTarget = MoveTarget.FolderItem(folder) },
-                            onDelete = { deletingFolder = folder },
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            ) {
+                if (childFolders.isEmpty() && scoresHere.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(MaterialTheme.colorScheme.surface),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = if (currentFolder != null) {
+                                "This folder is empty — import a score, create a subfolder, or move items here."
+                            } else {
+                                "No scores here yet — tap \"Import Score\" or \"New Folder\"."
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    items(scoresHere, key = { "score:${it.id}" }) { entry ->
-                        var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
-                        ScoreCard(
-                            entry = entry,
-                            canMoveToParent = currentFolderId != null,
-                            isDragging = draggingScore?.id == entry.id,
-                            onOpen = { onOpenScore(entry) },
-                            onMoveToFolder = { movingTarget = MoveTarget.ScoreItem(entry) },
-                            onMoveToParent = { onMoveScore(entry.id, currentFolder?.parentId) },
-                            onDelete = { onDeleteScore(entry) },
-                            dragModifier = Modifier
-                                .onGloballyPositioned { coords -> cardRootOrigin = coords.positionInRoot() }
-                                .pointerInput(entry.id, childFolders) {
-                                    if (childFolders.isEmpty()) return@pointerInput
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = { startOffset ->
-                                            draggingScore = entry
-                                            dragPointerRoot = cardRootOrigin + startOffset
-                                            hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
-                                        },
-                                        onDrag = { change, _ ->
-                                            change.consume()
-                                            dragPointerRoot = cardRootOrigin + change.position
-                                            hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
-                                        },
-                                        onDragEnd = {
-                                            val target = hoveredFolderId
-                                            if (target != null) {
-                                                onMoveScore(entry.id, target)
-                                            }
-                                            draggingScore = null
-                                            hoveredFolderId = null
-                                        },
-                                        onDragCancel = {
-                                            draggingScore = null
-                                            hoveredFolderId = null
-                                        },
-                                    )
-                                },
-                        )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 310.dp),
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        items(childFolders, key = { "folder:${it.id}" }) { folder ->
+                            FolderCard(
+                                folder = folder,
+                                subfolderCount = FolderTree.directSubfolderCount(folderState, folder.id),
+                                scoreCount = FolderTree.directScoreCount(folderState, folder.id, existingScoreIds),
+                                isDropTarget = hoveredFolderId == folder.id,
+                                onBoundsChanged = { rect -> folderBounds[folder.id] = rect },
+                                onOpen = { onNavigateFolder(folder.id) },
+                                onRename = { renamingFolder = folder },
+                                onMove = { movingTarget = MoveTarget.FolderItem(folder) },
+                                onDelete = { deletingFolder = folder },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        items(scoresHere, key = { "score:${it.id}" }) { entry ->
+                            var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
+                            ScoreCard(
+                                entry = entry,
+                                canMoveToParent = currentFolderId != null,
+                                isDragging = draggingScore?.id == entry.id,
+                                onOpen = { onOpenScore(entry) },
+                                onMoveToFolder = { movingTarget = MoveTarget.ScoreItem(entry) },
+                                onMoveToParent = { onMoveScore(entry.id, currentFolder?.parentId) },
+                                onDelete = { onDeleteScore(entry) },
+                                dragModifier = Modifier
+                                    .animateItem()
+                                    .onGloballyPositioned { coords -> cardRootOrigin = coords.positionInRoot() }
+                                    .pointerInput(entry.id, childFolders) {
+                                        if (childFolders.isEmpty()) return@pointerInput
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { startOffset ->
+                                                draggingScore = entry
+                                                dragPointerRoot = cardRootOrigin + startOffset
+                                                hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                dragPointerRoot = cardRootOrigin + change.position
+                                                hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
+                                            },
+                                            onDragEnd = {
+                                                val target = hoveredFolderId
+                                                if (target != null) {
+                                                    onMoveScore(entry.id, target)
+                                                }
+                                                draggingScore = null
+                                                hoveredFolderId = null
+                                            },
+                                            onDragCancel = {
+                                                draggingScore = null
+                                                hoveredFolderId = null
+                                            },
+                                        )
+                                    },
+                            )
+                        }
                     }
                 }
             }

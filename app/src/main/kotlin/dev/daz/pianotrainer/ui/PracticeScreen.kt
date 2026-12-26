@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +34,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -351,8 +359,71 @@ fun PracticeScreen(
         }
     }
 
+    val practiceFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { practiceFocusRequester.requestFocus() }
+    }
+
     Surface(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .focusRequester(practiceFocusRequester)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || showRenameDialog || pendingSave != null) {
+                    return@onPreviewKeyEvent false
+                }
+                when (event.key) {
+                    Key.Spacebar -> {
+                        if (isTempoPlaying) {
+                            isTempoPlaying = false
+                        } else {
+                            tempoMode = true
+                            synthAudioEnabled = true
+                            isTempoPlaying = true
+                        }
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        engine.previousMeasure()
+                        snapshot = engine.snapshot()
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        engine.nextMeasure()
+                        snapshot = engine.snapshot()
+                        true
+                    }
+                    Key.R -> {
+                        if (activeLoopRange != null) {
+                            val currentBar = snapshot.currentMeasure
+                            engine.setMeasureLoop(null, null)
+                            pendingLoopRange = null
+                            jumpToMeasure(currentBar)
+                        } else {
+                            pendingLoopRange = snapshot.currentMeasure..snapshot.currentMeasure
+                            isSelectingLoop = true
+                        }
+                        true
+                    }
+                    Key.S -> {
+                        val next = !simpleMode
+                        simpleMode = next
+                        globalPrefs.saveSimpleMode(next)
+                        true
+                    }
+                    Key.Escape -> {
+                        if (isSelectingLoop) {
+                            isSelectingLoop = false
+                            pendingLoopRange = null
+                        } else {
+                            onBackToLibrary()
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            },
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(
@@ -513,23 +584,38 @@ fun PracticeScreen(
             )
 
             // Bottom readout + 88-key visualizer (hidden in Simple Mode, with optional Ped. strip)
-            if (!simpleMode) {
-                PracticeBottomReadout(
-                    snapshot = snapshot,
-                    activePitches = activeNotes.keys,
-                    sustainPedal = sustainPedal,
-                )
+            AnimatedVisibility(
+                visible = !simpleMode,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
+                ) + fadeIn(),
+                exit = shrinkVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                ) + fadeOut(),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PracticeBottomReadout(
+                        snapshot = snapshot,
+                        activePitches = activeNotes.keys,
+                        sustainPedal = sustainPedal,
+                    )
 
-                PianoKeyboardView(
-                    activeNotes = activeNotes,
-                    expectedNotes = snapshot.expectedPitches,
-                    wrongNotes = snapshot.wrongPitches,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                )
-            } else if (showPedalInSimpleMode) {
+                    PianoKeyboardView(
+                        activeNotes = activeNotes,
+                        expectedNotes = snapshot.expectedPitches,
+                        wrongNotes = snapshot.wrongPitches,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = simpleMode && showPedalInSimpleMode,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,

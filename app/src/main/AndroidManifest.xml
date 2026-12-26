@@ -7,9 +7,13 @@
         android:required="true" />
     <uses-feature
         android:name="android.hardware.bluetooth_le"
-        android:required="true" />
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.usb.host"
+        android:required="false" />
+    <!-- Desktop / ChromeOS compatibility: allow install on devices without touchscreens -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
         android:required="false" />
 
     <!-- Android 12+ (API 31+) Bluetooth permissions -->
@@ -38,6 +42,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop"
+            android:resizeableActivity="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
