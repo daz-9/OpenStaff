@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.midi.MidiConnectionManager
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
             var folderState by remember { mutableStateOf(FolderState()) }
             var currentFolderId by remember { mutableStateOf<String?>(null) }
             var activeScore by remember { mutableStateOf<Pair<String, Score>?>(null) }
+            var scoreOpenOrigin by remember { mutableStateOf(TransformOrigin.Center) }
             var importStatus by remember { mutableStateOf<String?>(null) }
             var showMidiSheet by remember { mutableStateOf(false) }
             var showGlobalSettings by remember { mutableStateOf(false) }
@@ -181,28 +183,30 @@ class MainActivity : ComponentActivity() {
                             val openingScore = initialState == "library" && targetState != "library" && targetState != "splash"
                             val returningToLibrary = targetState == "library" && initialState != "splash"
                             when {
-                                // Zoom-in / waterdrop bloom into the music sheet
+                                // Tactile zoom-in / waterdrop bloom originating from the tapped score card
                                 openingScore -> {
                                     (scaleIn(
-                                        initialScale = 0.86f,
+                                        initialScale = 0.28f,
+                                        transformOrigin = scoreOpenOrigin,
                                         animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessMedium,
+                                            dampingRatio = 0.82f,
+                                            stiffness = 340f,
                                         ),
-                                    ) + fadeIn(animationSpec = tween(130))) togetherWith
+                                    ) + fadeIn(animationSpec = tween(110))) togetherWith
                                         (scaleOut(
-                                            targetScale = 1.04f,
-                                            animationSpec = tween(110),
-                                        ) + fadeOut(animationSpec = tween(100)))
+                                            targetScale = 1.06f,
+                                            transformOrigin = scoreOpenOrigin,
+                                            animationSpec = tween(160),
+                                        ) + fadeOut(animationSpec = tween(130)))
                                 }
                                 // Snappy, near-instant return to the library
                                 returningToLibrary -> {
-                                    fadeIn(animationSpec = tween(65)) togetherWith
-                                        fadeOut(animationSpec = tween(75))
+                                    fadeIn(animationSpec = tween(55)) togetherWith
+                                        fadeOut(animationSpec = tween(65))
                                 }
                                 else -> {
-                                    fadeIn(animationSpec = tween(120)) togetherWith
-                                        fadeOut(animationSpec = tween(90))
+                                    fadeIn(animationSpec = tween(100)) togetherWith
+                                        fadeOut(animationSpec = tween(80))
                                 }
                             }
                         },
@@ -313,6 +317,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 },
+                                onScoreOpenOrigin = { origin -> scoreOpenOrigin = origin },
                                 onOpenScore = { entry: StoredScoreEntry ->
                                     scope.launch {
                                         val pillJob = scope.launch {

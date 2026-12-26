@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -67,6 +68,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -112,6 +114,7 @@ fun ScoreLibraryScreen(
     onMoveFolder: (folderId: String, targetParentId: String?) -> Unit,
     onImportUri: (Uri) -> Unit,
     onOpenScore: (StoredScoreEntry) -> Unit,
+    onScoreOpenOrigin: (TransformOrigin) -> Unit = {},
     onDeleteScore: (StoredScoreEntry) -> Unit,
     onOpenMidiSheet: () -> Unit,
     onOpenGlobalSettings: () -> Unit = {},
@@ -469,17 +472,30 @@ fun ScoreLibraryScreen(
                         }
                         items(scoresHere, key = { "score:${it.id}" }) { entry ->
                             var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
+                            var cardPivot by remember { mutableStateOf(TransformOrigin.Center) }
                             ScoreCard(
                                 entry = entry,
                                 canMoveToParent = currentFolderId != null,
                                 isDragging = draggingScore?.id == entry.id,
-                                onOpen = { onOpenScore(entry) },
+                                onOpen = {
+                                    onScoreOpenOrigin(cardPivot)
+                                    onOpenScore(entry)
+                                },
                                 onMoveToFolder = { movingTarget = MoveTarget.ScoreItem(entry) },
                                 onMoveToParent = { onMoveScore(entry.id, currentFolder?.parentId) },
                                 onDelete = { onDeleteScore(entry) },
                                 dragModifier = Modifier
                                     .animateItem()
-                                    .onGloballyPositioned { coords -> cardRootOrigin = coords.positionInRoot() }
+                                    .onGloballyPositioned { coords ->
+                                        val pos = coords.positionInRoot()
+                                        cardRootOrigin = pos
+                                        val rootSize = coords.findRootCoordinates().size
+                                        if (rootSize.width > 0 && rootSize.height > 0) {
+                                            val cx = (pos.x + coords.size.width / 2f) / rootSize.width.toFloat()
+                                            val cy = (pos.y + coords.size.height / 2f) / rootSize.height.toFloat()
+                                            cardPivot = TransformOrigin(cx.coerceIn(0.05f, 0.95f), cy.coerceIn(0.05f, 0.95f))
+                                        }
+                                    }
                                     .pointerInput(entry.id, childFolders) {
                                         if (childFolders.isEmpty()) return@pointerInput
                                         detectDragGesturesAfterLongPress(
