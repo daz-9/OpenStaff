@@ -167,16 +167,16 @@ fun PracticeScreen(
     var insightsVersion by remember(scoreId) { mutableStateOf(0) }
 
     // Quiet visual metronome pulse (+ optional click sound) synchronized to the active Tempo Mode BPM.
-    LaunchedEffect(tempoMode, isTempoPlaying, tempoPercent, score.initialBpm, metronomeClickEnabled) {
+    LaunchedEffect(tempoMode, isTempoPlaying, score.initialBpm, metronomeClickEnabled) {
         if (!tempoMode || !isTempoPlaying) {
             beatPulseOn = false
             return@LaunchedEffect
         }
-        val effectiveBpm = (score.initialBpm * tempoPercent / 100.0).coerceIn(20.0, 260.0)
-        val beatMs = (60_000.0 / effectiveBpm).toLong().coerceAtLeast(200L)
         val beatsPerBar = score.initialTimeSignature.numerator.coerceAtLeast(1)
         var beatIndex = 0
         while (tempoMode && isTempoPlaying) {
+            val effectiveBpm = (score.initialBpm * currentTempoPercent / 100.0).coerceIn(20.0, 260.0)
+            val beatMs = (60_000.0 / effectiveBpm).toLong().coerceAtLeast(200L)
             if (metronomeClickEnabled) {
                 synth.playClick(accent = (beatIndex % beatsPerBar == 0))
             }
@@ -283,8 +283,8 @@ fun PracticeScreen(
         }
     }
 
-    // Optional tempo-guided visual + audio playhead (scaled by tempoPercent, honoring A–B loops).
-    LaunchedEffect(engine, tempoMode, isTempoPlaying, tempoPercent, synthAudioEnabled, sendToPiano, canSendMidi) {
+    // Optional tempo-guided visual + audio playhead (scaled by live currentTempoPercent, honoring A–B loops).
+    LaunchedEffect(engine, tempoMode, isTempoPlaying, synthAudioEnabled, sendToPiano, canSendMidi) {
         if (!tempoMode || !isTempoPlaying) {
             synth.allNotesOff()
             if (canSendMidi) midiManager.sendAllNotesOff()
@@ -321,7 +321,7 @@ fun PracticeScreen(
                 } else {
                     500.0
                 }
-                val scaledDelay = (baseWaitMs * 100.0 / tempoPercent.coerceIn(25, 120)).toLong().coerceAtLeast(60L)
+                val scaledDelay = (baseWaitMs * 100.0 / currentTempoPercent.coerceIn(25, 120)).toLong().coerceAtLeast(60L)
                 delay(scaledDelay)
                 val nextSnap = engine.advanceForPlayback()
                 snapshot = nextSnap
