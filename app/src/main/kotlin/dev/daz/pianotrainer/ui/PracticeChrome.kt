@@ -27,6 +27,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -597,22 +600,21 @@ internal fun QuickPracticeSettingsDialog(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = handFilter == PracticeHandFilter.BOTH,
-                            onClick = { onHandFilterChange(PracticeHandFilter.BOTH) },
-                            label = { Text("Both") },
-                        )
-                        FilterChip(
-                            selected = handFilter == PracticeHandFilter.RIGHT,
-                            onClick = { onHandFilterChange(PracticeHandFilter.RIGHT) },
-                            label = { Text("Right") },
-                        )
-                        FilterChip(
-                            selected = handFilter == PracticeHandFilter.LEFT,
-                            onClick = { onHandFilterChange(PracticeHandFilter.LEFT) },
-                            label = { Text("Left") },
-                        )
+                    val hands = PracticeHandFilter.entries
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        hands.forEachIndexed { idx, option ->
+                            val label = when (option) {
+                                PracticeHandFilter.BOTH -> "Both"
+                                PracticeHandFilter.RIGHT -> "Right"
+                                PracticeHandFilter.LEFT -> "Left"
+                            }
+                            SegmentedButton(
+                                selected = handFilter == option,
+                                onClick = { onHandFilterChange(option) },
+                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = hands.size),
+                                label = { Text(label) },
+                            )
+                        }
                     }
                 }
 

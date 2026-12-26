@@ -11,11 +11,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -78,79 +80,87 @@ fun PracticeToolsSheet(
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            // Hands
+            // Hands (M3 SingleChoiceSegmentedButtonRow)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Hands",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (option in PracticeHandFilter.entries) {
+                val hands = PracticeHandFilter.entries
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    hands.forEachIndexed { idx, option ->
                         val label = when (option) {
                             PracticeHandFilter.BOTH -> "Both Hands"
                             PracticeHandFilter.RIGHT -> "Right Only"
                             PracticeHandFilter.LEFT -> "Left Only"
                         }
-                        FilterChip(
+                        SegmentedButton(
                             selected = handFilter == option,
                             onClick = { onHandFilterChange(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = hands.size),
                             label = { Text(label) },
                         )
                     }
                 }
             }
 
-            // Mode
+            // Pacing Mode (M3 SingleChoiceSegmentedButtonRow)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Pacing Mode",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
                         selected = !tempoMode,
                         onClick = { if (tempoMode) onToggleTempoMode() },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         label = { Text("Wait for Note") },
                     )
-                    FilterChip(
+                    SegmentedButton(
                         selected = tempoMode,
                         onClick = { if (!tempoMode) onToggleTempoMode() },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         label = { Text("Tempo Guide ($tempoPercent%)") },
                     )
                 }
             }
 
-            // Display layout
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Display Layout (M3 SingleChoiceSegmentedButtonRow) + Binary Switches
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Display",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
                         selected = !simpleMode,
                         onClick = { if (simpleMode) onToggleSimpleMode() },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         label = { Text("Full (with Piano)") },
                     )
-                    FilterChip(
+                    SegmentedButton(
                         selected = simpleMode,
                         onClick = { if (!simpleMode) onToggleSimpleMode() },
-                        label = { Text("Simple Mode (Sheet Only)") },
-                    )
-                    FilterChip(
-                        selected = darkSheetMusic,
-                        onClick = onToggleDarkSheetMusic,
-                        label = { Text("Dark Sheet") },
-                    )
-                    FilterChip(
-                        selected = autoFingering,
-                        onClick = onToggleAutoFingering,
-                        label = { Text("Auto-Fingering (.mid)") },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        label = { Text("Simple (Sheet Only)") },
                     )
                 }
+                SettingSwitchRow(
+                    title = "Dark Sheet Paper",
+                    subtitle = "Low-glare dark notation page for dim rooms",
+                    checked = darkSheetMusic,
+                    onCheckedChange = { if (it != darkSheetMusic) onToggleDarkSheetMusic() },
+                )
+                SettingSwitchRow(
+                    title = "Auto-Fingering (.mid)",
+                    subtitle = "Show computed finger numbers on MIDI scores",
+                    checked = autoFingering,
+                    onCheckedChange = { if (it != autoFingering) onToggleAutoFingering() },
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

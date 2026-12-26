@@ -19,13 +19,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -187,77 +190,38 @@ fun GlobalSettingsSheet(
                 )
             }
 
-            // Note-Duration Tracking Toggle
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Note Duration Tracking",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
-                        selected = durationTrackingEnabled,
-                        onClick = { onDurationTrackingChange(true) },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("On") },
-                    )
-                    FilterChip(
-                        selected = !durationTrackingEnabled,
-                        onClick = { onDurationTrackingChange(false) },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("Off") },
-                    )
-                }
-                Text(
-                    text = "Measures how long you hold each note compared to its written value (respecting sustain pedal CC 64).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // Note-Duration Tracking Toggle (M3 Switch)
+            SettingSwitchRow(
+                title = "Note Duration Tracking",
+                subtitle = "Measures how long you hold each note compared to its written value (respecting sustain pedal CC 64).",
+                checked = durationTrackingEnabled,
+                onCheckedChange = onDurationTrackingChange,
+            )
 
-            // Pedal Indicator in Simple Mode Toggle
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Pedal Indicator in Simple Mode",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
-                        selected = showPedalInSimpleMode,
-                        onClick = { onShowPedalInSimpleModeChange(true) },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("Show") },
-                    )
-                    FilterChip(
-                        selected = !showPedalInSimpleMode,
-                        onClick = { onShowPedalInSimpleModeChange(false) },
-                        shape = RoundedCornerShape(16.dp),
-                        label = { Text("Hide") },
-                    )
-                }
-                Text(
-                    text = "Keeps a compact sustain pedal (Ped.) indicator visible beneath the sheet while in Simple Mode.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // Pedal Indicator in Simple Mode Toggle (M3 Switch)
+            SettingSwitchRow(
+                title = "Pedal Indicator in Simple Mode",
+                subtitle = "Keeps a compact sustain pedal (Ped.) indicator visible beneath the sheet while in Simple Mode.",
+                checked = showPedalInSimpleMode,
+                onCheckedChange = onShowPedalInSimpleModeChange,
+            )
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Appearance: Mode
+            // Appearance: Mode (M3 SingleChoiceSegmentedButtonRow)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Appearance",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        FilterChip(
+                val modes = ThemeMode.entries
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    modes.forEachIndexed { idx, mode ->
+                        SegmentedButton(
                             selected = themeMode == mode,
                             onClick = { onThemeModeChange(mode) },
-                            shape = RoundedCornerShape(16.dp),
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size),
                             label = { Text(mode.label) },
                         )
                     }
@@ -327,28 +291,69 @@ fun GlobalSettingsSheet(
                 }
             }
 
-            // Sheet Music Paper
+            // Sheet Music Paper (M3 SingleChoiceSegmentedButtonRow)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Sheet Music Paper",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
                         selected = !darkSheetMusic,
                         onClick = { onDarkSheetMusicChange(false) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         label = { Text("White Paper") },
                     )
-                    FilterChip(
+                    SegmentedButton(
                         selected = darkSheetMusic,
                         onClick = { onDarkSheetMusicChange(true) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         label = { Text("Dark Paper") },
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+        )
     }
 }
