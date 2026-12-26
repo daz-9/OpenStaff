@@ -167,6 +167,7 @@ fun SheetMusicView(
 
     val sheetHaptic = LocalHapticFeedback.current
     val sheetOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val sheetSuppressSingleTapUntilMs = remember { longArrayOf(0L) }
 
     LazyColumn(
         state = listState,
@@ -175,6 +176,7 @@ fun SheetMusicView(
             .background(palette.background)
             .pointerInput(Unit) {
                 // Sheet-wide 2-finger tap for Quick Settings (works on blank paper and across system rows).
+                // Consumes multi-touch events and suppresses single-tap measure jumps so the bar never shifts.
                 var twoFingerDownAt = 0L
                 var sawTwoFingers = false
                 awaitPointerEventScope {
@@ -184,13 +186,21 @@ fun SheetMusicView(
                         if (pressedCount == 2 && !sawTwoFingers) {
                             sawTwoFingers = true
                             twoFingerDownAt = System.currentTimeMillis()
+                            sheetSuppressSingleTapUntilMs[0] = twoFingerDownAt + 600L
+                            event.changes.forEach { it.consume() }
                         } else if (pressedCount > 2) {
                             sawTwoFingers = false
-                        } else if (pressedCount == 0 && sawTwoFingers) {
-                            sawTwoFingers = false
-                            if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
-                                sheetHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                sheetOnDoubleTap?.invoke()
+                            sheetSuppressSingleTapUntilMs[0] = System.currentTimeMillis() + 600L
+                            event.changes.forEach { it.consume() }
+                        } else if (sawTwoFingers) {
+                            sheetSuppressSingleTapUntilMs[0] = System.currentTimeMillis() + 450L
+                            event.changes.forEach { it.consume() }
+                            if (pressedCount == 0) {
+                                sawTwoFingers = false
+                                if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
+                                    sheetHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    sheetOnDoubleTap?.invoke()
+                                }
                             }
                         }
                     }
@@ -235,7 +245,11 @@ fun SheetMusicView(
                 isSelectingLoop = isSelectingLoop,
                 pendingLoopRange = pendingLoopRange,
                 activeLoopRange = activeLoopRange,
-                onMeasureTapped = onMeasureTapped,
+                onMeasureTapped = { bar ->
+                    if (System.currentTimeMillis() >= sheetSuppressSingleTapUntilMs[0]) {
+                        onMeasureTapped?.invoke(bar)
+                    }
+                },
                 onNoteLongPressed = onNoteLongPressed,
                 onDoubleTap = onDoubleTap,
                 onTripleTap = onTripleTap,
