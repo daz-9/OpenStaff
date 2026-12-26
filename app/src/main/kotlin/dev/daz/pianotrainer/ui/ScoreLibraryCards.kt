@@ -167,7 +167,7 @@ internal fun FolderCard(
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete folder", color = Color(0xFFE08C8C)) },
+                        text = { Text("Delete folder", color = MaterialTheme.colorScheme.error) },
                         onClick = {
                             menuExpanded = false
                             onDelete()
@@ -248,7 +248,7 @@ internal fun ScoreCard(
                     }
                     if (!entry.isSample) {
                         DropdownMenuItem(
-                            text = { Text("Remove", color = Color(0xFFE08C8C)) },
+                            text = { Text("Remove", color = MaterialTheme.colorScheme.error) },
                             onClick = {
                                 menuExpanded = false
                                 onDelete()
@@ -271,6 +271,9 @@ internal fun ScoreCard(
                 MetaChip(entry.timeSig)
                 MetaChip(entry.keySig)
                 MetaChip("${entry.bpm} BPM")
+                if (entry.measureCount > 0) {
+                    MetaChip(if (entry.measureCount == 1) "1 bar" else "${entry.measureCount} bars")
+                }
                 MetaChip("${entry.noteCount} notes")
             }
 
@@ -318,17 +321,19 @@ internal fun OverflowButton(
 
 @Composable
 internal fun FolderGlyph(modifier: Modifier = Modifier) {
+    val tabColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.78f)
+    val bodyColor = MaterialTheme.colorScheme.primary
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         drawRoundRect(
-            color = Color(0xFFD9AE55),
+            color = tabColor,
             topLeft = Offset(0f, h * 0.16f),
             size = Size(w * 0.44f, h * 0.28f),
             cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
         )
         drawRoundRect(
-            color = Color(0xFFE8C06A),
+            color = bodyColor,
             topLeft = Offset(0f, h * 0.28f),
             size = Size(w, h * 0.58f),
             cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
@@ -357,17 +362,18 @@ fun MidiStatusPill(
     connectedName: String?,
     onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(
-                if (connectedName != null) Color(0xFF1B2E25)
-                else MaterialTheme.colorScheme.surfaceVariant,
+                if (connectedName != null) colors.tertiaryContainer
+                else colors.surfaceVariant,
             )
             .border(
                 width = 1.dp,
-                color = if (connectedName != null) Color(0xFF3E7A58)
-                else MaterialTheme.colorScheme.outlineVariant,
+                color = if (connectedName != null) colors.tertiary
+                else colors.outlineVariant,
                 shape = RoundedCornerShape(50),
             )
             .semantics {
@@ -387,12 +393,12 @@ fun MidiStatusPill(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (connectedName != null) Color(0xFF5BD187) else MaterialTheme.colorScheme.onSurfaceVariant),
+                .background(if (connectedName != null) colors.tertiary else colors.onSurfaceVariant),
         )
         Text(
             text = connectedName ?: "Connect MIDI",
             style = MaterialTheme.typography.labelLarge,
-            color = if (connectedName != null) Color(0xFF9BE7B7) else MaterialTheme.colorScheme.onSurface,
+            color = if (connectedName != null) colors.onTertiaryContainer else colors.onSurface,
         )
     }
 }

@@ -11,11 +11,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
@@ -26,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.midi.MidiConstants
@@ -51,12 +52,13 @@ fun TrackAssignmentSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    LaunchedEffect(Unit) { sheetState.expand() }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF161920),
-        contentColor = Color(0xFFF0F2F5),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -70,12 +72,12 @@ fun TrackAssignmentSheet(
                     text = "Track & Hand Assignment",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFF0F2F5),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = "Map each score track to Right, Left, Both (split), or Mute.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9AA3B2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -90,8 +92,8 @@ fun TrackAssignmentSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Color(0xFF202530))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             .padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -104,25 +106,27 @@ fun TrackAssignmentSheet(
                                 text = part.name,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = Color(0xFFF0F2F5),
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
                                 text = "${part.noteCount} notes" + if (part.isPercussion) " · Drums" else "",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF9AA3B2),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (hand in HandAssignment.entries) {
+                        val hands = HandAssignment.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            hands.forEachIndexed { idx, hand ->
                                 val label = when (hand) {
                                     HandAssignment.RIGHT -> "Right"
                                     HandAssignment.LEFT -> "Left"
                                     HandAssignment.BOTH -> "Both"
                                     HandAssignment.MUTE -> "Mute"
                                 }
-                                FilterChip(
+                                SegmentedButton(
                                     selected = current == hand,
                                     onClick = { onAssign(part.trackIndex, hand) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = hands.size),
                                     label = { Text(label) },
                                 )
                             }
@@ -131,7 +135,7 @@ fun TrackAssignmentSheet(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFF262B36))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             // Split point control for SMF Type 0 / "Both" tracks
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -142,12 +146,12 @@ fun TrackAssignmentSheet(
                     Text(
                         text = "Hand Split Point (for \"Both\" tracks)",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFD6DAE2),
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = MidiConstants.noteName(splitPoint),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF7CB7FF),
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
                 val splitSliderState = remember {

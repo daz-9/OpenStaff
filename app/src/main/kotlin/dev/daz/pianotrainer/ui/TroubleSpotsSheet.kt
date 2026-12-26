@@ -12,8 +12,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -22,10 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,12 +53,14 @@ fun TroubleSpotsSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    LaunchedEffect(Unit) { sheetState.expand() }
+    val colors = MaterialTheme.colorScheme
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF161920),
-        contentColor = Color(0xFFF0F2F5),
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -77,18 +79,18 @@ fun TroubleSpotsSheet(
                         text = "Trouble Spots",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFF0F2F5),
+                        color = colors.onSurface,
                     )
                     Text(
                         text = "Session: ${summary.totalStepsCompleted} steps played · ${summary.totalMisses} wrong hits",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9AA3B2),
+                        color = colors.onSurfaceVariant,
                     )
                 }
 
                 if (summary.totalStepsCompleted > 0 || summary.totalMisses > 0) {
                     TextButton(onClick = onClearStats) {
-                        Text("Clear", color = Color(0xFF8CC0FF))
+                        Text("Clear")
                     }
                 }
             }
@@ -98,14 +100,14 @@ fun TroubleSpotsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF12151B))
+                        .background(colors.surfaceContainer)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "No recurring trouble spots yet — keep practicing and patterns will appear here.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF8C96A6),
+                        color = colors.onSurfaceVariant,
                     )
                 }
             } else {
@@ -121,7 +123,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF1D222D))
+                                    .background(colors.surfaceContainerHigh)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -129,14 +131,14 @@ fun TroubleSpotsSheet(
                                     text = "Chord & Hand Sync",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF9BC6FF),
+                                    color = colors.primary,
                                 )
                                 if (summary.chordSpreadSamples > 0) {
                                     Text(
                                         text = "Avg chord spread: ${summary.avgChordSpreadMs} ms (${summary.chordSpreadSamples} chords)",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFFE0E5EE),
+                                        color = colors.onSurface,
                                     )
                                 }
                                 if (summary.handSyncSamples > 0) {
@@ -149,7 +151,7 @@ fun TroubleSpotsSheet(
                                     Text(
                                         text = "$syncLabel (${summary.handSyncSamples} two-hand chords)",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color(0xFFB4C0D2),
+                                        color = colors.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -162,7 +164,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF1A2029))
+                                    .background(colors.surfaceContainerHigh)
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
@@ -170,7 +172,7 @@ fun TroubleSpotsSheet(
                                     text = "Across All Pieces (${crossPiece.piecesTracked})",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF9BE7B7),
+                                    color = colors.tertiary,
                                 )
                                 val handSplit = if (crossPiece.trebleMisses + crossPiece.bassMisses > 0) {
                                     val bassPct = (crossPiece.bassMisses * 100) / (crossPiece.trebleMisses + crossPiece.bassMisses)
@@ -181,14 +183,14 @@ fun TroubleSpotsSheet(
                                 Text(
                                     text = "${crossPiece.totalSteps} steps · ${crossPiece.totalMisses} misses$handSplit",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFD6DAE2),
+                                    color = colors.onSurface,
                                 )
                                 if (crossPiece.chordSpreadSamples > 0) {
                                     Text(
                                         text = "Overall chord spread: ${crossPiece.avgChordSpreadMs} ms",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFF9AA3B2),
+                                        color = colors.onSurfaceVariant,
                                     )
                                 }
                                 if (crossPiece.topSubstitutions.isNotEmpty()) {
@@ -196,7 +198,7 @@ fun TroubleSpotsSheet(
                                     Text(
                                         text = "Most common mix-up: ${topSub.label} (${topSub.count}×)",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFB4C0D2),
+                                        color = colors.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -209,7 +211,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFF1A2535))
+                                    .background(colors.secondaryContainer)
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
@@ -217,7 +219,7 @@ fun TroubleSpotsSheet(
                                     text = "Practice Coach",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF9BC6FF),
+                                    color = colors.onSecondaryContainer,
                                 )
                                 for (dx in coachReport.diagnoses) {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -225,12 +227,12 @@ fun TroubleSpotsSheet(
                                             text = dx.title,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
-                                            color = Color(0xFFF0F2F5),
+                                            color = colors.onSecondaryContainer,
                                         )
                                         Text(
                                             text = dx.detail,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFB4C0D2),
+                                            color = colors.onSecondaryContainer.copy(alpha = 0.85f),
                                         )
                                     }
                                 }
@@ -239,7 +241,7 @@ fun TroubleSpotsSheet(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFF22324A))
+                                            .background(colors.surfaceContainerHigh)
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,20 +250,16 @@ fun TroubleSpotsSheet(
                                             Text(
                                                 text = "Suggested drill: ${rx.barLabel} · ${rx.handLabel} · ${rx.suggestedTempoPercent}%",
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = Color(0xFFEAF2FF),
+                                                color = colors.onSurface,
                                             )
                                             Text(
                                                 text = rx.reason,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = Color(0xFF9FB2CE),
+                                                color = colors.onSurfaceVariant,
                                             )
                                         }
                                         Button(
                                             onClick = { onApplyPrescription(rx) },
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = Color(0xFF5BA4FC),
-                                                contentColor = Color(0xFF07111C),
-                                            ),
                                         ) {
                                             Text("Apply Drill")
                                         }
@@ -284,7 +282,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color(0xFF202530))
+                                    .background(colors.surfaceContainerHigh)
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -293,20 +291,16 @@ fun TroubleSpotsSheet(
                                     Text(
                                         text = tr.label,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = Color(0xFFF0F2F5),
+                                        color = colors.onSurface,
                                     )
                                     Text(
                                         text = details,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFFB4BDCB),
+                                        color = colors.onSurfaceVariant,
                                     )
                                 }
-                                Button(
+                                FilledTonalButton(
                                     onClick = { onLoopRange(tr.loopRange) },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFF2A3B54),
-                                        contentColor = Color(0xFF9BC6FF),
-                                    ),
                                 ) {
                                     Text("Loop")
                                 }
@@ -317,7 +311,7 @@ fun TroubleSpotsSheet(
                     if (summary.noteSubstitutions.isNotEmpty()) {
                         item(key = "hdr_subs") {
                             HorizontalDivider(
-                                color = Color(0xFF262B36),
+                                color = colors.outlineVariant,
                                 modifier = Modifier.padding(vertical = 4.dp),
                             )
                             SectionLabel("Recurring Note Mistakes")
@@ -327,7 +321,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1C2029))
+                                    .background(colors.surfaceContainerHigh)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
@@ -336,12 +330,12 @@ fun TroubleSpotsSheet(
                                     text = sub.label,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontFamily = FontFamily.Monospace,
-                                    color = Color(0xFFE6E8EC),
+                                    color = colors.onSurface,
                                 )
                                 Text(
                                     text = "${sub.count}×",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = Color(0xFFE08C8C),
+                                    color = colors.error,
                                 )
                             }
                         }
@@ -350,7 +344,7 @@ fun TroubleSpotsSheet(
                     if (summary.chordIssues.isNotEmpty()) {
                         item(key = "hdr_chords") {
                             HorizontalDivider(
-                                color = Color(0xFF262B36),
+                                color = colors.outlineVariant,
                                 modifier = Modifier.padding(vertical = 4.dp),
                             )
                             SectionLabel("Chords & Simultaneous Notes")
@@ -364,7 +358,7 @@ fun TroubleSpotsSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF1C2029))
+                                    .background(colors.surfaceContainerHigh)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -374,16 +368,16 @@ fun TroubleSpotsSheet(
                                         text = ch.label,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontFamily = FontFamily.Monospace,
-                                        color = Color(0xFFE6E8EC),
+                                        color = colors.onSurface,
                                     )
                                     Text(
                                         text = details,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF9AA3B2),
+                                        color = colors.onSurfaceVariant,
                                     )
                                 }
                                 TextButton(onClick = { onLoopRange(ch.measureNumber..ch.measureNumber) }) {
-                                    Text("Loop", color = Color(0xFF8CC0FF))
+                                    Text("Loop")
                                 }
                             }
                         }
@@ -400,7 +394,7 @@ private fun SectionLabel(text: String) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
-        color = Color(0xFF8CC0FF),
+        color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(top = 4.dp),
     )
 }

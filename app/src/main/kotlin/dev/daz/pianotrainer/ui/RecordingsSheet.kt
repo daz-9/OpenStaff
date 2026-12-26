@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -68,16 +66,13 @@ fun SaveRecordingDialog(
 
     AlertDialog(
         onDismissRequest = onDiscard,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = { Text("Save MIDI Recording") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "$noteCount notes · ${formatDuration(durationSec)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9AA3B2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = name,
@@ -91,24 +86,20 @@ fun SaveRecordingDialog(
                     text = "Leave blank to save as:\n$defaultName.mid",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = Color(0xFF8E98A8),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = { onSave(name.trim().ifBlank { null }) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF5BA4FC),
-                    contentColor = Color(0xFF07111C),
-                ),
             ) {
                 Text("Save")
             }
         },
         dismissButton = {
             TextButton(onClick = onDiscard) {
-                Text("Discard", color = Color(0xFFE08C8C))
+                Text("Discard", color = MaterialTheme.colorScheme.error)
             }
         },
     )
@@ -135,6 +126,8 @@ fun RecordingsSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    LaunchedEffect(Unit) { sheetState.expand() }
+    val colors = MaterialTheme.colorScheme
     var pendingExport by remember { mutableStateOf<StoredRecording?>(null) }
     var renamingRecording by remember { mutableStateOf<StoredRecording?>(null) }
     var previewRecording by remember { mutableStateOf<StoredRecording?>(null) }
@@ -243,8 +236,8 @@ fun RecordingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF161920),
-        contentColor = Color(0xFFF0F2F5),
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -258,12 +251,12 @@ fun RecordingsSheet(
                     text = "MIDI Recordings",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFF0F2F5),
+                    color = colors.onSurface,
                 )
                 Text(
                     text = statusMessage ?: "Unnamed takes use ISO UTC timestamp + score name for sorting.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (statusMessage != null) Color(0xFF9BE7B7) else Color(0xFF9AA3B2),
+                    color = if (statusMessage != null) colors.tertiary else colors.onSurfaceVariant,
                 )
             }
 
@@ -273,7 +266,7 @@ fun RecordingsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF101319))
+                        .background(colors.surfaceContainer)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -286,7 +279,7 @@ fun RecordingsSheet(
                             Text(
                                 text = "Previewing: ${activeRec.displayName}",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = Color(0xFF8CC0FF),
+                                color = colors.primary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -299,7 +292,7 @@ fun RecordingsSheet(
                                 text = "${formatDuration(previewElapsedSec)} / ${formatDuration(activeRec.durationSec)} · $heldText",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = FontFamily.Monospace,
-                                color = Color(0xFFB5BDC9),
+                                color = colors.onSurfaceVariant,
                             )
                         }
                         Row(
@@ -322,7 +315,7 @@ fun RecordingsSheet(
                                 )
                             }
                             TextButton(onClick = { previewRecording = null }) {
-                                Text("Stop", color = Color(0xFFFF8F8F))
+                                Text("Stop", color = colors.error)
                             }
                         }
                     }
@@ -332,8 +325,8 @@ fun RecordingsSheet(
                             .fillMaxWidth()
                             .height(5.dp)
                             .clip(RoundedCornerShape(3.dp)),
-                        color = Color(0xFF5BA4FC),
-                        trackColor = Color(0xFF2A303C),
+                        color = colors.primary,
+                        trackColor = colors.surfaceContainerHighest,
                     )
                     PianoKeyboardView(
                         activeNotes = previewActiveNotes,
@@ -352,14 +345,14 @@ fun RecordingsSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF12151B))
+                        .background(colors.surfaceContainer)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "No recordings yet — tap \"Record\" during practice to capture a take.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF8C96A6),
+                        color = colors.onSurfaceVariant,
                     )
                 }
             } else {
@@ -374,7 +367,7 @@ fun RecordingsSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(0xFF202530))
+                                .background(colors.surfaceContainerHigh)
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -384,14 +377,14 @@ fun RecordingsSheet(
                                     text = rec.displayName,
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontFamily = FontFamily.Monospace,
-                                    color = Color(0xFFF0F2F5),
+                                    color = colors.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = "${rec.noteCount} notes · ${formatDuration(rec.durationSec)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF9AA3B2),
+                                    color = colors.onSurfaceVariant,
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -403,11 +396,11 @@ fun RecordingsSheet(
                                 ) {
                                     Text(
                                         if (isPlayingThis) "Stop" else "Play",
-                                        color = if (isPlayingThis) Color(0xFFFF8F8F) else Color(0xFF7CD49B),
+                                        color = if (isPlayingThis) colors.error else colors.primary,
                                     )
                                 }
                                 TextButton(onClick = { renamingRecording = rec }) {
-                                    Text("Rename", color = Color(0xFF9BC6FF))
+                                    Text("Rename")
                                 }
                                 OutlinedButton(
                                     onClick = {
@@ -421,7 +414,7 @@ fun RecordingsSheet(
                                     if (isPlayingThis) previewRecording = null
                                     onDelete(rec)
                                 }) {
-                                    Text("Delete", color = Color(0xFFE08C8C))
+                                    Text("Delete", color = colors.error)
                                 }
                             }
                         }
@@ -436,9 +429,6 @@ fun RecordingsSheet(
         val trimmed = editedName.trim()
         AlertDialog(
             onDismissRequest = { renamingRecording = null },
-            containerColor = Color(0xFF1A1F28),
-            titleContentColor = Color(0xFFF3F5F8),
-            textContentColor = Color(0xFFD6DAE2),
             title = { Text("Rename Recording") },
             text = {
                 OutlinedTextField(
@@ -456,10 +446,6 @@ fun RecordingsSheet(
                         renamingRecording = null
                     },
                     enabled = trimmed.isNotEmpty() && trimmed != rec.displayName,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF5BA4FC),
-                        contentColor = Color(0xFF07111C),
-                    ),
                 ) {
                     Text("Save")
                 }

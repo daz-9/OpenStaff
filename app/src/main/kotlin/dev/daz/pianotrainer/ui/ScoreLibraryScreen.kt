@@ -265,7 +265,7 @@ fun ScoreLibraryScreen(
                             )
                         }
                         itemsIndexed(breadcrumbs, key = { _, f -> f.id }) { idx, folder ->
-                            Text("›", color = Color(0xFF6B7484))
+                            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             BreadcrumbChip(
                                 label = folder.name,
                                 isCurrent = idx == breadcrumbs.lastIndex,
@@ -293,7 +293,7 @@ fun ScoreLibraryScreen(
                     Text(
                         text = importStatus,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9BE7B7),
+                        color = MaterialTheme.colorScheme.tertiary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

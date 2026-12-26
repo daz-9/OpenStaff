@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -36,6 +35,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -60,6 +59,8 @@ fun MidiConnectionSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    LaunchedEffect(Unit) { sheetState.expand() }
+    val colors = MaterialTheme.colorScheme
     val isScanning by midiManager.isScanning.collectAsState()
     val discoveredDevices by midiManager.discoveredBleDevices.collectAsState()
     val connectedDevice by midiManager.connectedDevice.collectAsState()
@@ -112,8 +113,8 @@ fun MidiConnectionSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF161920),
-        contentColor = Color(0xFFF0F2F5),
+        containerColor = colors.surfaceContainerLow,
+        contentColor = colors.onSurface,
     ) {
         Column(
             modifier = Modifier
@@ -133,12 +134,12 @@ fun MidiConnectionSheet(
                         text = "MIDI Connections",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFF0F2F5),
+                        color = colors.onSurface,
                     )
                     Text(
                         text = statusMessage,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (connectedDevice != null) Color(0xFF7CD49B) else Color(0xFF9AA3B2),
+                        color = if (connectedDevice != null) colors.tertiary else colors.onSurfaceVariant,
                     )
                 }
 
@@ -156,7 +157,7 @@ fun MidiConnectionSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF1B2E25))
+                        .background(colors.tertiaryContainer)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -165,19 +166,19 @@ fun MidiConnectionSheet(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF5BD187)),
+                            .background(colors.tertiary),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = device.name,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFFF0F2F5),
+                            color = colors.onTertiaryContainer,
                         )
                         Text(
                             text = "Connected via ${device.transport.name}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF7CD49B),
+                            color = colors.onTertiaryContainer,
                         )
                     }
                 }
@@ -197,16 +198,12 @@ fun MidiConnectionSheet(
                             triggerScan()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4F9CF9),
-                        contentColor = Color(0xFF08101A),
-                    ),
                 ) {
                     if (isScanning) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = Color(0xFF08101A),
+                            color = colors.onPrimary,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Stop Scan")
@@ -240,7 +237,7 @@ fun MidiConnectionSheet(
                         .fillMaxWidth()
                         .height(84.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF12151B)),
+                        .background(colors.surfaceContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -250,7 +247,7 @@ fun MidiConnectionSheet(
                             "Plug in USB MIDI or tap \"Scan BLE-MIDI\" to find your Roland FP-10."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF8C96A6),
+                        color = colors.onSurfaceVariant,
                     )
                 }
             } else {
@@ -266,7 +263,7 @@ fun MidiConnectionSheet(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(
-                                    if (device.isConnected) Color(0xFF1D3228) else Color(0xFF202530),
+                                    if (device.isConnected) colors.tertiaryContainer else colors.surfaceContainerHigh,
                                 )
                                 .clickable { midiManager.connectBleDevice(device.id) }
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -277,12 +274,16 @@ fun MidiConnectionSheet(
                                 Text(
                                     text = device.name,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = Color(0xFFF0F2F5),
+                                    color = if (device.isConnected) colors.onTertiaryContainer else colors.onSurface,
                                 )
                                 Text(
                                     text = device.id,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF8C96A6),
+                                    color = if (device.isConnected) {
+                                        colors.onTertiaryContainer.copy(alpha = 0.8f)
+                                    } else {
+                                        colors.onSurfaceVariant
+                                    },
                                     fontFamily = FontFamily.Monospace,
                                 )
                             }
@@ -293,7 +294,7 @@ fun MidiConnectionSheet(
                                     device.rssi?.let { "${it} dBm" } ?: "Connect"
                                 },
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (device.isConnected) Color(0xFF7CD49B) else Color(0xFF7CB7FF),
+                                color = if (device.isConnected) colors.onTertiaryContainer else colors.primary,
                             )
                         }
                     }
@@ -302,7 +303,7 @@ fun MidiConnectionSheet(
 
             // Optional Raw MIDI debug log inside the submenu
             if (showRawLog) {
-                HorizontalDivider(color = Color(0xFF262B36))
+                HorizontalDivider(color = colors.outlineVariant)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -311,12 +312,12 @@ fun MidiConnectionSheet(
                     Text(
                         text = "Raw MIDI Debug Log",
                         style = MaterialTheme.typography.titleSmall,
-                        color = Color(0xFFE6E8EC),
+                        color = colors.onSurface,
                     )
                     Text(
                         text = "Clear",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF7CB7FF),
+                        color = colors.primary,
                         modifier = Modifier.clickable { midiManager.clearRawLog() },
                     )
                 }
@@ -326,7 +327,7 @@ fun MidiConnectionSheet(
                         .fillMaxWidth()
                         .heightIn(max = 180.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(0xFF0E1014))
+                        .background(colors.surfaceContainerLowest)
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -338,13 +339,13 @@ fun MidiConnectionSheet(
                             Text(
                                 text = entry.summary,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFD6DAE2),
+                                color = colors.onSurface,
                                 fontFamily = FontFamily.Monospace,
                             )
                             Text(
                                 text = entry.hex,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF6F7A8C),
+                                color = colors.onSurfaceVariant,
                                 fontFamily = FontFamily.Monospace,
                             )
                         }

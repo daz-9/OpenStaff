@@ -148,6 +148,37 @@ data class Score(
 
     val initialKeySignature: KeySigChange
         get() = keySignatures.firstOrNull() ?: KeySigChange(0L, 0, false)
+
+    /**
+     * Exact bar count from MusicXML/MuseScore [measureBoundaries] when available,
+     * otherwise computed from [timeSignatures], [ticksPerQuarter], and [totalTicks].
+     */
+    val measureCount: Int
+        get() {
+            if (measureBoundaries.isNotEmpty()) return measureBoundaries.size
+            val tpq = ticksPerQuarter.coerceAtLeast(1).toLong()
+            val endTick = totalTicks.coerceAtLeast(
+                parts.maxOfOrNull { p -> p.notes.maxOfOrNull { it.endTick } ?: 0L } ?: 0L,
+            )
+            if (endTick <= 0L) return 1
+            val sortedSigs = timeSignatures.sortedBy { it.tick }.ifEmpty { listOf(TimeSigChange(0L, 4, 4)) }
+            var tick = 0L
+            var bars = 0
+            var sigIdx = 0
+            while (tick < endTick && bars < 10_000) {
+                while (sigIdx + 1 < sortedSigs.size && sortedSigs[sigIdx + 1].tick <= tick) sigIdx++
+                val sig = sortedSigs[sigIdx]
+                val barTicks = ((tpq * 4L * sig.numerator) / sig.denominator.coerceAtLeast(1)).coerceAtLeast(1L)
+                val nextSigTick = sortedSigs.getOrNull(sigIdx + 1)?.tick
+                tick = if (nextSigTick != null && nextSigTick > tick && nextSigTick < tick + barTicks) {
+                    nextSigTick
+                } else {
+                    tick + barTicks
+                }
+                bars++
+            }
+            return bars.coerceAtLeast(1)
+        }
 }
 
 /**

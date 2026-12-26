@@ -121,7 +121,7 @@ internal fun PracticeTopBar(
                 Text(
                     text = progressText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (snapshot.isComplete) Color(0xFF7CD49B) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (snapshot.isComplete) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -137,15 +137,11 @@ internal fun PracticeTopBar(
                 Text(
                     text = rangeLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    color = Color(0xFFF0C35E),
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
                 Button(
                     onClick = onConfirmLoop,
                     enabled = pendingLoopRange != null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF5BD187),
-                        contentColor = Color(0xFF0A1A12),
-                    ),
                 ) {
                     Text("Confirm")
                 }
@@ -187,7 +183,7 @@ internal fun PracticeTopBar(
                     }
                     if (activeLoopRange != null) {
                         TextButton(onClick = onClearLoop) {
-                            Text("×", color = Color(0xFFE09F9F))
+                            Text("×", color = MaterialTheme.colorScheme.error)
                         }
                     }
                     Box(
@@ -215,7 +211,7 @@ internal fun PracticeTopBar(
                     label = {
                         Text(
                             if (isTempoPlaying) "■ Stop" else "Play",
-                            color = if (isTempoPlaying) MaterialTheme.colorScheme.error else Color(0xFF5BD187),
+                            color = if (isTempoPlaying) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         )
                     },
                 )
@@ -404,14 +400,14 @@ internal fun PracticeBottomReadout(
                 text = expectedText,
                 style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
-                color = Color(0xFF8CC0FF),
+                color = MaterialTheme.colorScheme.primary,
             )
             if (wrongText.isNotEmpty()) {
                 Text(
                     text = wrongText,
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
-                    color = Color(0xFFE86C6C),
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
             if (heldLabel != null) {
@@ -419,7 +415,7 @@ internal fun PracticeBottomReadout(
                     text = "   ·   Held: $heldLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
-                    color = Color(0xFF9BE7B7),
+                    color = MaterialTheme.colorScheme.tertiary,
                 )
             }
         }
@@ -505,7 +501,7 @@ internal fun EditFingeringDialog(
         },
         confirmButton = {
             TextButton(onClick = onClearFingering) {
-                Text("Clear", color = Color(0xFFE08C8C))
+                Text("Clear", color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
@@ -527,9 +523,6 @@ internal fun RenameScoreDialog(
     val trimmed = editedTitle.trim()
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = { Text("Rename Score") },
         text = {
             OutlinedTextField(
@@ -544,10 +537,6 @@ internal fun RenameScoreDialog(
             Button(
                 onClick = { onSave(trimmed) },
                 enabled = trimmed.isNotEmpty() && trimmed != currentTitle,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF5BA4FC),
-                    contentColor = Color(0xFF07111C),
-                ),
             ) {
                 Text("Save")
             }

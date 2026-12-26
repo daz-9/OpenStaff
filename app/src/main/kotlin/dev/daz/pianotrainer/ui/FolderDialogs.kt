@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.score.FolderState
@@ -45,9 +44,6 @@ fun CreateFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = { Text("New Folder") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -58,7 +54,7 @@ fun CreateFolderDialog(
                         "Creates a folder in Library."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9AA3B2),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = name,
@@ -73,10 +69,6 @@ fun CreateFolderDialog(
             Button(
                 onClick = { onCreate(trimmed) },
                 enabled = trimmed.isNotEmpty(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF5BA4FC),
-                    contentColor = Color(0xFF07111C),
-                ),
             ) {
                 Text("Create")
             }
@@ -100,9 +92,6 @@ fun RenameFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = { Text("Rename Folder") },
         text = {
             OutlinedTextField(
@@ -117,10 +106,6 @@ fun RenameFolderDialog(
             Button(
                 onClick = { onRename(trimmed) },
                 enabled = trimmed.isNotEmpty() && trimmed != currentName,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF5BA4FC),
-                    contentColor = Color(0xFF07111C),
-                ),
             ) {
                 Text("Save")
             }
@@ -142,9 +127,6 @@ fun DeleteFolderDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = { Text("Delete \"$folderName\"?") },
         text = {
             Text(
@@ -154,15 +136,15 @@ fun DeleteFolderDialog(
                     "This empty folder will be removed."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFB4BDCB),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
         confirmButton = {
             Button(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFD45B5B),
-                    contentColor = Color.White,
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
                 ),
             ) {
                 Text("Delete")
@@ -195,9 +177,6 @@ fun MoveToFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1A1F28),
-        titleContentColor = Color(0xFFF3F5F8),
-        textContentColor = Color(0xFFD6DAE2),
         title = {
             Text(
                 text = "Move \"$itemLabel\"",
@@ -250,8 +229,11 @@ private fun DestinationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (isCurrent) Color(0xFF222A38) else Color(0xFF202530))
+            .clip(RoundedCornerShape(14.dp))
+            .background(
+                if (isCurrent) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
             .clickable(enabled = !isCurrent, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -265,14 +247,14 @@ private fun DestinationRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (depth == 0) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isCurrent) Color(0xFF8E98A8) else Color(0xFFF0F2F5),
+                color = if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
             )
         }
         if (isCurrent) {
             Text(
                 text = "Current",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF7CB7FF),
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
