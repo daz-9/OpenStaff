@@ -32,6 +32,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -324,14 +325,19 @@ private fun GrandStaffSystemRow(
             .background(palette.background)
             .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(Unit) {
-                // Mouse hover note highlight.
+                // Mouse-only hover note highlight (ignore touch drags and 2-finger taps).
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull()
+                        if (change?.type != PointerType.Mouse) {
+                            if (hoveredNote != null) hoveredNote = null
+                            continue
+                        }
                         when (event.type) {
                             PointerEventType.Move -> {
-                                val pos = event.changes.firstOrNull()?.position
-                                hoveredNote = if (pos != null) {
+                                val pos = change.position
+                                hoveredNote = if (!change.pressed) {
                                     noteHitTargets
                                         .minByOrNull { (it.center - pos).getDistance() }
                                         ?.takeIf { (it.center - pos).getDistance() <= it.radius * 1.15f }
