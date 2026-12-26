@@ -50,7 +50,13 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
 - **`MidiRecordingRepository.kt`** — Stores, lists, renames, loads bytes, exports, and deletes saved `.mid` takes in `filesDir/recordings/`.
 
 ### `audio/`
-- **`SimplePianoSynth.kt`** — Pure-Kotlin 24-voice polyphonic additive synth (`PianoSynthCore` + `AudioTrack` host), `PianoVoice` (`GRAND` default, `FELT`), plus `playClick(accent)` woodblock metronome.
+- **`SynthPlugin.kt`** — `PianoSynthEngine` / `StereoAudioEffect` contracts, `BypassEffect`, and `SynthRegistry`.
+- **`SimplePianoSynth.kt`** — Stereo `AudioTrack` host (`44.1 kHz`), cached asset loader, `PianoVoice` / `InstrumentFamily` enums, `playAuditionChord()`, and `playClick(accent)` woodblock metronome.
+- **`PfPartialEngine.kt`** — Pure-Kotlin port of `pfsynth` (`pf_partial.c`, MIT) with bundled 42 KB Salamander Grand patch (default voice).
+- **`MdaPianoEngine.kt` & `MdaEPianoEngine.kt`** — Pure-Kotlin ports of `mda Piano` & `mda EPiano` (MIT) with bundled PCM sample assets.
+- **`FmEPianoEngine.kt`** — Zero-asset 4-op DX7-style FM electric piano engine.
+- **`OrganEngine.kt`** — Zero-asset Cathedral Pipe Organ & 9-drawbar Hammond B3 Tonewheel + rotary engine.
+- **`FreeverbEffect.kt`** — Pure-Kotlin public-domain stereo Freeverb room reverb.
 
 ### `score/`
 - **`ScoreModels.kt`** — Format-agnostic models: `Score`, `ScorePart`, `NoteEvent` (pitch, tick, ms, fingering, tie/slur, staccato/accent/fermata), `TempoMap`, `TimeSigChange`, `KeySigChange`, `DynamicMarking`, `PedalMarking`, `HairpinMarking`, `MeasureBoundary`, `MeasureRepeatInfo`, `HandAssignment`.
@@ -78,7 +84,7 @@ Roland FP-10 (BLE-MIDI GATT or USB MIDI)
 - **`SheetMusicView.kt`**, **`SheetMusicDrawing.kt`**, & **`SheetMusicStyle.kt`** — Stationary 4-measure grand-staff `Canvas` renderer (`Bravura.otf` SMuFL) split into composable/gestures (`SheetMusicView`), `DrawScope` engraving helpers (`SheetMusicDrawing`), and palettes/SMuFL constants/anchor models (`SheetMusicStyle`).
 - **`PianoKeyboardView.kt`** — Interactive 88-key visualizer with velocity coloring & expected-note highlights.
 - **`GlobalSettingsSheet.kt`** — Global settings bottom sheet (Minimum Hit Velocity cutoff slider, Note Duration Tracking toggle, Appearance mode, M3E palettes, White/Dark Sheet Paper) plus `SettingsGearButton`.
-- **`PracticeToolsSheet.kt`**, **`TrackAssignmentSheet.kt`**, **`TroubleSpotsSheet.kt`**, **`RecordingsSheet.kt`**, **`MidiConnectionSheet.kt`** — Secondary modal bottom sheets.
+- **`PracticeToolsSheet.kt`**, **`TrackAssignmentSheet.kt`**, **`TroubleSpotsSheet.kt`**, **`RecordingsSheet.kt`**, **`MidiConnectionSheet.kt`**, **`VoicePickerSheet.kt`** — Secondary modal bottom sheets.
 
 ---
 

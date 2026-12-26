@@ -6,7 +6,7 @@ Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on *
 
 ---
 
-## Implemented Features (through `v0.4.2`)
+## Implemented Features (through `v0.5.0`)
 
 ### MIDI Transport, Input & Hardware
 - **BLE-MIDI & USB MIDI** (`MidiConnectionManager`) — in-app BLE-MIDI scanner/connector with auto-reconnect, USB MIDI hot-plug, Running Status, Note-On velocity `0` as Note-Off, CC 64 sustain pedal, system real-time filtering, raw MIDI debug log, and `sensorLandscape` + `configChanges` orientation lock so rotation never drops BLE.
@@ -32,7 +32,7 @@ Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on *
 - **Wait-for-note verification** with held-key protection, **written repeat barline (`|: :|`) & volta (`1.`, `2.`) unrolling** in both Wait-for-Note and Tempo Guide, toggleable **Note Duration Tracking** (respecting CC 64 sustain pedal), Simple Mode (hides piano + sustain strip), multi-bar manual Repeat loops, Tempo Guide (`25%`–`120%`, visual beat pulse, woodblock **Click**, `RhythmTracker` timing readout), and direct top-bar **Play / ■ Stop**.
 - **Settings Gear Icon (`SettingsGearButton`)** — opens **Global Settings** (`GlobalSettingsSheet`) from the Score Library top bar, Score Viewer top bar, and Quick Settings header.
 - **Sheet-Music Gestures** — **Single tap** = jump to measure (or pick loop bars), **Double tap** = Quick Settings popup, **Triple tap** = start Repeat bar selection on that bar, **Long press** = edit note fingering.
-- **Pure-Kotlin polyphonic piano synth** (`SimplePianoSynth`, 24-voice, `44.1 kHz`) with persisted **`Grand` / `Felt`** voices, stiff-string inharmonicity, per-partial decay, continuous unison detuning, velocity-mapped brightness, filtered hammer transient, and soundboard LP warmth.
+- **Modular stereo offline synth & voice modal** (`SimplePianoSynth`, `SynthPlugin`, `FreeverbEffect`, `VoicePickerSheet`) — 6 pure-Kotlin stereo voices grouped by family (**Acoustic Piano:** `Salamander` default via `pfsynth`, `MDA Piano`; **Electric Piano:** `Rhodes EP` via `mda EPiano`, `DX7 FM EP`; **Organ:** `Pipe Organ`, `Tonewheel B3`), Freeverb room reverb toggle, and one-tap chord audition.
 - **Themes & Appearance** (`AppTheme`, `GlobalSettingsSheet`) — `System` / `Dark` / `Light` modes, 5 M3E palettes (`Slate`, `Sage`, `Amber`, `Plum`, Android 12+ `Dynamic`), plus independent White/Dark Sheet Paper toggle.
 - **MIDI Recording & Takes** (`RecordingsSheet`) — record SMF Type 0 takes (`yyyy-MM-ddTHH-mm-ssZ_ScoreName.mid`), rename, export, delete, and preview with synced keyboard + Tablet/FP-10 audio.
 - **Live free-play chord & interval detector** (`ChordDetector` in `PracticeBottomReadout`) — quiet real-time readout with root-position tie-breaking and slash inversions.

@@ -1,0 +1,6 @@
+- Added modular synth engine/effect plugin interfaces and stereo AudioTrack output
+- Added 6 offline stereo voices: Salamander (pfsynth, default), MDA Piano, Rhodes EP (mda EPiano), DX7 FM EP, Pipe Organ, and Tonewheel B3
+- Added Freeverb room reverb with toggleable Dry/Room mode
+- Added categorized Instrument Voice modal (VoicePickerSheet) with one-tap chord audition
+- Removed legacy additive Grand/Felt voices
+- Expanded unit tests for all synth engines, Freeverb, and voice cycling
