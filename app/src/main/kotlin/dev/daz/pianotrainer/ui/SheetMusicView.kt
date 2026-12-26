@@ -117,11 +117,25 @@ fun SheetMusicView(
     }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(activeSystemIdx, isSelectingLoop) {
-        if (!isSelectingLoop && systems.isNotEmpty()) {
-            val visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index }
-            if (activeSystemIdx !in visibleIndices) {
-                listState.animateScrollToItem(activeSystemIdx)
+    LaunchedEffect(activeSystemIdx, activeMeasure, isSelectingLoop) {
+        if (!isSelectingLoop && systems.isNotEmpty() && !snapshot.isComplete) {
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            if (visibleItems.isEmpty()) return@LaunchedEffect
+            val viewportStart = layoutInfo.viewportStartOffset
+            val viewportEnd = layoutInfo.viewportEndOffset
+            val fullyVisibleIndices = visibleItems
+                .filter { it.offset >= viewportStart && (it.offset + it.size) <= viewportEnd }
+                .map { it.index }
+                .ifEmpty { visibleItems.map { it.index } }
+            val targetSystem = computeSheetScrollTarget(
+                systems = systems,
+                activeSystemIdx = activeSystemIdx,
+                activeMeasure = activeMeasure,
+                fullyVisibleSystemIndices = fullyVisibleIndices,
+            )
+            if (targetSystem != null) {
+                listState.animateScrollToItem(targetSystem)
             }
         }
     }
@@ -262,6 +276,44 @@ fun SheetMusicView(
                 dynamicsPaint = dynamicsPaint,
             )
         }
+    }
+}
+
+/**
+ * Computes the target system index for autoscrolling the vertical sheet-music view, or `null`
+ * if no scroll is needed.
+ *
+ * - Scrolls immediately when [activeSystemIdx] is not fully visible in the viewport.
+ * - Also scrolls when [activeMeasure] is the final bar of the last fully visible system (with
+ *   more systems below), bringing that system to the top so upcoming bars are revealed ahead of
+ *   the beat without hiding the bar currently being played.
+ */
+internal fun computeSheetScrollTarget(
+    systems: List<List<Int>>,
+    activeSystemIdx: Int,
+    activeMeasure: Int,
+    fullyVisibleSystemIndices: List<Int>,
+): Int? {
+    if (systems.isEmpty() || activeSystemIdx !in systems.indices) return null
+    if (fullyVisibleSystemIndices.isEmpty()) return activeSystemIdx
+
+    if (activeSystemIdx !in fullyVisibleSystemIndices) {
+        return activeSystemIdx
+    }
+
+    val firstFullyVisible = fullyVisibleSystemIndices.first()
+    val lastFullyVisible = fullyVisibleSystemIndices.last()
+    val lastVisibleMeasure = systems.getOrNull(lastFullyVisible)?.lastOrNull()
+    val hasMoreSystemsBelow = lastFullyVisible < systems.lastIndex
+
+    return if (
+        activeMeasure == lastVisibleMeasure &&
+        hasMoreSystemsBelow &&
+        activeSystemIdx > firstFullyVisible
+    ) {
+        activeSystemIdx
+    } else {
+        null
     }
 }
 
