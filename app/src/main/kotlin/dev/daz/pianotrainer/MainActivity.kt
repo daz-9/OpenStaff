@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -62,6 +63,7 @@ import dev.daz.pianotrainer.ui.ScoreLibraryScreen
 import dev.daz.pianotrainer.ui.ThemeMode
 import dev.daz.pianotrainer.ui.ThemePalette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -164,12 +166,29 @@ class MainActivity : ComponentActivity() {
                 themeMode = themeMode,
                 themePalette = themePalette,
             ) {
-                // Handle Android system back gesture/button cleanly instead of finishing the Activity.
-                BackHandler(enabled = showMidiSheet || showGlobalSettings || activeScore != null || currentFolderId != null) {
+                val predictiveBackProgress = remember { Animatable(0f) }
+
+                // Live interactive predictive back while viewing a score (reveals mounted Library underneath).
+                PredictiveBackHandler(enabled = activeScore != null && !showMidiSheet && !showGlobalSettings) { progress ->
+                    try {
+                        progress.collect { backEvent ->
+                            predictiveBackProgress.snapTo(backEvent.progress.coerceIn(0f, 1f))
+                        }
+                        activeScore = null
+                        predictiveBackProgress.snapTo(0f)
+                    } catch (_: CancellationException) {
+                        predictiveBackProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+                        )
+                    }
+                }
+
+                // Handle Android system back gesture/button for sheets & folders.
+                BackHandler(enabled = showMidiSheet || showGlobalSettings || (activeScore == null && currentFolderId != null)) {
                     when {
                         showMidiSheet -> showMidiSheet = false
                         showGlobalSettings -> showGlobalSettings = false
-                        activeScore != null -> activeScore = null
                         currentFolderId != null -> {
                             currentFolderId = folderState.folders
                                 .firstOrNull { it.id == currentFolderId }
@@ -333,11 +352,19 @@ class MainActivity : ComponentActivity() {
                                     .fillMaxSize()
                                     .graphicsLayer {
                                         val p = enterProgress.value
-                                        val s = 0.84f + 0.16f * p
-                                        scaleX = s
-                                        scaleY = s
-                                        alpha = p
-                                        transformOrigin = scoreOpenOrigin
+                                        val backP = predictiveBackProgress.value
+                                        val openScale = 0.84f + 0.16f * p
+                                        val backScale = 1f - 0.12f * backP
+                                        scaleX = openScale * backScale
+                                        scaleY = openScale * backScale
+                                        alpha = p * (1f - 0.18f * backP)
+                                        if (backP > 0f) {
+                                            shape = RoundedCornerShape((28f * backP).dp)
+                                            clip = true
+                                            transformOrigin = TransformOrigin.Center
+                                        } else {
+                                            transformOrigin = scoreOpenOrigin
+                                        }
                                     },
                             ) {
                                 PracticeScreen(
