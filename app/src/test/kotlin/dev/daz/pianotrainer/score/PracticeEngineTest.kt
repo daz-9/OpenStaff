@@ -234,18 +234,9 @@ class PracticeEngineTest {
     @Test
     fun setHandFilter_preservesCurrentMeasurePosition() {
         val steps = listOf(
-            PracticeStep(0L, 1, listOf(
-                PositionedNote(NoteEvent(0, 60, 0L, 480L, 0L, 500L), StaffClef.TREBLE, 0, HandAssignment.RIGHT),
-                PositionedNote(NoteEvent(1, 48, 0L, 480L, 0L, 500L), StaffClef.BASS, 0, HandAssignment.LEFT),
-            )),
-            PracticeStep(1920L, 2, listOf(
-                PositionedNote(NoteEvent(0, 62, 1920L, 480L, 2000L, 500L), StaffClef.TREBLE, 1, HandAssignment.RIGHT),
-                PositionedNote(NoteEvent(1, 50, 1920L, 480L, 2000L, 500L), StaffClef.BASS, 1, HandAssignment.LEFT),
-            )),
-            PracticeStep(3840L, 3, listOf(
-                PositionedNote(NoteEvent(0, 64, 3840L, 480L, 4000L, 500L), StaffClef.TREBLE, 2, HandAssignment.RIGHT),
-                PositionedNote(NoteEvent(1, 52, 3840L, 480L, 4000L, 500L), StaffClef.BASS, 2, HandAssignment.LEFT),
-            )),
+            PracticeStep(0, 0L, 1, 1.0, listOf(makeNote(60, HandAssignment.RIGHT, 0L), makeNote(48, HandAssignment.LEFT, 0L))),
+            PracticeStep(1, 1920L, 2, 1.0, listOf(makeNote(62, HandAssignment.RIGHT, 1920L), makeNote(50, HandAssignment.LEFT, 1920L))),
+            PracticeStep(2, 3840L, 3, 1.0, listOf(makeNote(64, HandAssignment.RIGHT, 3840L), makeNote(52, HandAssignment.LEFT, 3840L))),
         )
         val base = buildPreparedScore()
         val prepared = PreparedScore(
