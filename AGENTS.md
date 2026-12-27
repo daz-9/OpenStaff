@@ -81,7 +81,8 @@ OpenStaff/
         │   ├── assets/fonts/Bravura.otf  # Bundled SMuFL music font (+ OFL.txt)
         │   ├── assets/synth/             # Bundled Salamander / MDA synth data (+ LICENSES.txt)
         │   └── kotlin/dev/daz/pianotrainer/  # MainActivity, midi/, audio/, score/, ui/
-        └── test/kotlin/dev/daz/pianotrainer/ # 17 JUnit4 unit test suites
+        ├── test/kotlin/dev/daz/pianotrainer/ # 18 JUnit4 unit test suites
+        └── androidTest/kotlin/dev/daz/pianotrainer/ # Compose UI instrumentation tests
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the full file-by-file breakdown and "Where to Edit" table.
@@ -93,8 +94,8 @@ See [docs/architecture.md](docs/architecture.md) for the full file-by-file break
 This Termux environment has `openjdk-17` (`17.0.21.1`), `openjdk-21` (`21.0.13.1`, current default), and `kotlin` (`2.5.0` / `kotlinc`) installed locally for fast pure-Kotlin checks and unit tests. It does **not** have Gradle or the Android SDK/build-tools installed locally. Two supported build paths:
 
 1. **GitHub Actions (recommended):**
-   - `ubuntu-latest`, `actions/checkout@v7`, `actions/setup-java@v6` (Temurin JDK 17), `gradle/actions/setup-gradle@v6` (`gradle-version: '9.3.1'`, no `gradlew` wrapper committed), `actions/upload-artifact@v7`.
-   - Every `push` / `pull_request` runs combined `:app:testDebugUnitTest :app:assembleDebug` (~1m30s) for fast iteration, and pushes to `main` update the rolling `nightly` GitHub pre-release with the latest Debug APK.
+   - `ubuntu-latest`, `actions/checkout@v7`, `actions/setup-java@v6` (Temurin JDK 17), `gradle/actions/setup-gradle@v6` (`gradlew` wrapper pinned to Gradle `9.3.1`), `actions/upload-artifact@v7`.
+   - Every `push` / `pull_request` runs combined `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest` (~2m) for fast iteration, and pushes to `main` update the rolling `nightly` GitHub pre-release with the latest Debug APK.
    - Pushing a `v*` tag (or manual `workflow_dispatch` with `build_release=true`) builds the R8 Release APK (`~5.6 MB`) and auto-publishes a GitHub Release on tags.
    - Pull on tablet with `gh run download` into `$TMPDIR` and install in place via `rish -c 'pm install -r ...'`.
 2. **Local on-device Termux build (optional):**

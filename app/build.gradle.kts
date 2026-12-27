@@ -31,6 +31,25 @@ android {
                 }
             }
         }
+        create("release") {
+            val envPath = System.getenv("ANDROID_RELEASE_KEYSTORE_PATH")
+            val envStorePw = System.getenv("ANDROID_RELEASE_STORE_PASSWORD")
+            val envAlias = System.getenv("ANDROID_RELEASE_KEY_ALIAS")
+            val envKeyPw = System.getenv("ANDROID_RELEASE_KEY_PASSWORD")
+            if (!envPath.isNullOrBlank() &&
+                !envStorePw.isNullOrBlank() &&
+                !envAlias.isNullOrBlank() &&
+                !envKeyPw.isNullOrBlank()
+            ) {
+                val ks = file(envPath)
+                if (ks.exists()) {
+                    storeFile = ks
+                    storePassword = envStorePw
+                    keyAlias = envAlias
+                    keyPassword = envKeyPw
+                }
+            }
+        }
     }
 
     buildTypes {
@@ -41,9 +60,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Reuse debug keystore for in-place personal sideloading via `pm install -r`.
-            // Swap to a dedicated release signingConfig before distributing publicly.
-            signingConfig = signingConfigs.getByName("debug")
+            // Use dedicated release signingConfig when configured (CI secrets); fall back to debug for local builds.
+            val releaseConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseConfig.storeFile != null) {
+                releaseConfig
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
