@@ -20,6 +20,11 @@ import dev.daz.pianotrainer.score.PracticeStep
 import dev.daz.pianotrainer.score.StaffClef
 import dev.daz.pianotrainer.score.TimeSigChange
 
+private val OctavaDashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+private val SlurStroke = Stroke(width = 2.0f)
+private val TieStroke = Stroke(width = 2.2f)
+private val HollowNoteStroke = Stroke(width = 2.8f)
+
 /**
  * Low-level Canvas drawing helpers for [SheetMusicView].
  * Pure rendering routines parameterized by computed layout coordinates and paints.
@@ -183,7 +188,7 @@ internal fun DrawScope.drawOctavaBrackets(
             start = Offset(noteAreaStart + staffSpacing * 1.85f, bracketY),
             end = Offset(mEndX - staffSpacing * 0.5f, bracketY),
             strokeWidth = 1.6f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+            pathEffect = OctavaDashEffect,
         )
         drawLine(
             color = palette.staffLine.copy(alpha = 0.78f),
@@ -201,7 +206,7 @@ internal fun DrawScope.drawOctavaBrackets(
             start = Offset(noteAreaStart + staffSpacing * 1.85f, bracketY),
             end = Offset(mEndX - staffSpacing * 0.5f, bracketY),
             strokeWidth = 1.6f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
+            pathEffect = OctavaDashEffect,
         )
         drawLine(
             color = palette.staffLine.copy(alpha = 0.78f),
@@ -421,7 +426,7 @@ internal fun DrawScope.drawTiesAndSlurs(
                         c.y + dir * noteRy * 0.9f,
                     )
                 }
-                drawPath(arc, color = palette.ink.copy(alpha = 0.72f), style = Stroke(width = 2.0f))
+                drawPath(arc, color = palette.ink.copy(alpha = 0.72f), style = SlurStroke)
             }
             if (c.slurStart) {
                 activeSlurStart = c
@@ -436,7 +441,7 @@ internal fun DrawScope.drawTiesAndSlurs(
                     moveTo(s.x, s.y + dir * staffSpacing * 0.65f)
                     quadraticTo(midX, midY, c.x, c.y + dir * staffSpacing * 0.65f)
                 }
-                drawPath(arc, color = palette.ink.copy(alpha = 0.75f), style = Stroke(width = 2.2f))
+                drawPath(arc, color = palette.ink.copy(alpha = 0.75f), style = TieStroke)
                 activeSlurStart = null
             }
         }
@@ -577,7 +582,7 @@ internal fun DrawScope.drawNotehead(
     rotate(degrees = angle, pivot = center) {
         if (hollow) {
             drawOval(color = hollowFill, topLeft = Offset(center.x - rx, center.y - ry), size = Size(rx * 2f, ry * 2f))
-            drawOval(color = color, topLeft = Offset(center.x - rx, center.y - ry), size = Size(rx * 2f, ry * 2f), style = Stroke(width = 2.8f))
+            drawOval(color = color, topLeft = Offset(center.x - rx, center.y - ry), size = Size(rx * 2f, ry * 2f), style = HollowNoteStroke)
         } else {
             drawOval(color = color, topLeft = Offset(center.x - rx, center.y - ry), size = Size(rx * 2f, ry * 2f))
         }
@@ -607,7 +612,7 @@ internal fun DrawScope.drawFlag(
             )
         }
     }
-    drawPath(path = path, color = color, style = Stroke(width = 2.8f))
+    drawPath(path = path, color = color, style = HollowNoteStroke)
 }
 
 internal fun DrawScope.drawGrandStaffBrace(

@@ -102,8 +102,6 @@ fun PracticeScreen(
     val currentDurationTracking by rememberUpdatedState(durationTrackingEnabled)
     val connectedDevice by midiManager.connectedDevice.collectAsState()
     val canSendMidi by midiManager.canSendMidi.collectAsState()
-    val activeNotes by midiManager.activeNotes.collectAsState()
-    val sustainPedal by midiManager.sustainPedal.collectAsState()
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -608,7 +606,8 @@ fun PracticeScreen(
                     ),
             )
 
-            // Bottom readout + 88-key visualizer (hidden in Simple Mode, with optional Ped. strip)
+            // Bottom readout + 88-key visualizer (collects live MIDI/pedal in an isolated scope so
+            // continuous CC 64 pedal ticks and note holds never recompose SheetMusicView or top bars).
             AnimatedVisibility(
                 visible = !simpleMode,
                 enter = expandVertically(
@@ -618,36 +617,17 @@ fun PracticeScreen(
                     animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                 ) + fadeOut(),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PracticeBottomReadout(
-                        snapshot = snapshot,
-                        activePitches = activeNotes.keys,
-                        sustainPedal = sustainPedal,
-                    )
-
-                    PianoKeyboardView(
-                        activeNotes = activeNotes,
-                        expectedNotes = snapshot.expectedPitches,
-                        wrongNotes = snapshot.wrongPitches,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                            .clip(RoundedCornerShape(10.dp)),
-                    )
-                }
+                PracticeLiveBottomDock(
+                    midiManager = midiManager,
+                    snapshot = snapshot,
+                )
             }
             AnimatedVisibility(
                 visible = simpleMode && showPedalInSimpleMode,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut(),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SustainPedalIndicator(sustainPedal = sustainPedal)
-                }
+                SimpleModePedalStrip(midiManager = midiManager)
             }
         }
     }
@@ -903,5 +883,45 @@ fun PracticeScreen(
             },
             onDismiss = { showRenameDialog = false },
         )
+    }
+}
+
+@Composable
+private fun PracticeLiveBottomDock(
+    midiManager: MidiConnectionManager,
+    snapshot: dev.daz.pianotrainer.score.PracticeSnapshot,
+) {
+    val activeNotes by midiManager.activeNotes.collectAsState()
+    val sustainPedal by midiManager.sustainPedal.collectAsState()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        PracticeBottomReadout(
+            snapshot = snapshot,
+            activePitches = activeNotes.keys,
+            sustainPedal = sustainPedal,
+        )
+
+        PianoKeyboardView(
+            activeNotes = activeNotes,
+            expectedNotes = snapshot.expectedPitches,
+            wrongNotes = snapshot.wrongPitches,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .clip(RoundedCornerShape(10.dp)),
+        )
+    }
+}
+
+@Composable
+private fun SimpleModePedalStrip(
+    midiManager: MidiConnectionManager,
+) {
+    val sustainPedal by midiManager.sustainPedal.collectAsState()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SustainPedalIndicator(sustainPedal = sustainPedal)
     }
 }

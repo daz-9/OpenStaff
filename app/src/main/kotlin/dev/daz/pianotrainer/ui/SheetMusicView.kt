@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.score.MeasureInfo
+import dev.daz.pianotrainer.score.MeasureRepeatInfo
 import dev.daz.pianotrainer.score.MeasureRestPlanner
 import dev.daz.pianotrainer.score.NotationMapper
 import dev.daz.pianotrainer.score.NoteDurationClassifier
@@ -52,6 +53,8 @@ import dev.daz.pianotrainer.score.PracticeSnapshot
 import dev.daz.pianotrainer.score.PracticeStep
 import dev.daz.pianotrainer.score.PreparedScore
 import dev.daz.pianotrainer.score.StaffClef
+import dev.daz.pianotrainer.score.StaffNote
+import dev.daz.pianotrainer.score.StaffRest
 import dev.daz.pianotrainer.score.SystemVerticalLayout
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -111,6 +114,21 @@ fun SheetMusicView(
     }
     val measureStartByNum = remember(prepared) {
         prepared.measures.associate { it.number to it.startTick }
+    }
+    val measureByNum = remember(prepared) {
+        prepared.measures.associateBy { it.number }
+    }
+    val measureLenByNum = remember(prepared) {
+        prepared.measures.associate { it.number to it.lengthTicks }
+    }
+    val repeatByNum = remember(prepared) {
+        prepared.score.repeatInfos.associateBy { it.measureNumber }
+    }
+    val graceNotesByTick = remember(prepared) {
+        prepared.steps.mapNotNull { s ->
+            val grace = s.notes.filter { it.event.isGrace }
+            if (grace.isEmpty()) null else s.startTick to grace
+        }.toMap()
     }
 
     val activeIdx = snapshot.stepIndex.coerceIn(0, steps.lastIndex)
@@ -273,8 +291,14 @@ fun SheetMusicView(
                 stepsByMeasure = stepsByMeasure,
                 stepPositionByTick = stepPositionByTick,
                 measureStartByNum = measureStartByNum,
+                measureByNum = measureByNum,
+                measureLenByNum = measureLenByNum,
+                repeatByNum = repeatByNum,
+                graceNotesByTick = graceNotesByTick,
                 activeIdx = activeIdx,
-                snapshot = snapshot,
+                isScoreComplete = snapshot.isComplete,
+                activeMatchedPitches = if (activeMeasure in sysMeasures) snapshot.matchedPitches else emptySet(),
+                activeWrongPitches = if (activeMeasure in sysMeasures) snapshot.wrongPitches else emptySet(),
                 palette = palette,
                 hasBravura = bravuraTypeface != null,
                 isSelectingLoop = isSelectingLoop,
@@ -349,8 +373,14 @@ private fun GrandStaffSystemRow(
     stepsByMeasure: Map<Int, List<PracticeStep>>,
     stepPositionByTick: Map<Long, Int>,
     measureStartByNum: Map<Int, Long>,
+    measureByNum: Map<Int, MeasureInfo>,
+    measureLenByNum: Map<Int, Long>,
+    repeatByNum: Map<Int, MeasureRepeatInfo>,
+    graceNotesByTick: Map<Long, List<StaffNote>>,
     activeIdx: Int,
-    snapshot: PracticeSnapshot,
+    isScoreComplete: Boolean,
+    activeMatchedPitches: Set<Int>,
+    activeWrongPitches: Set<Int>,
     palette: SheetMusicPalette,
     hasBravura: Boolean,
     isSelectingLoop: Boolean,
@@ -379,6 +409,24 @@ private fun GrandStaffSystemRow(
     val verticalLayout = remember(sysMeasures, stepsByMeasure, octavaByMeasure) {
         val sysSteps = sysMeasures.flatMap { stepsByMeasure[it].orEmpty() }
         SystemVerticalLayout.compute(sysSteps, octavaByMeasure)
+    }
+    val restsByMeasure = remember(sysMeasures, stepsByMeasure, measureByNum, prepared) {
+        val tpq = prepared.score.ticksPerQuarter.coerceAtLeast(1)
+        val map = HashMap<Int, Pair<List<StaffRest>, List<StaffRest>>>(sysMeasures.size)
+        for (mNum in sysMeasures) {
+            val measureSteps = stepsByMeasure[mNum].orEmpty()
+            if (measureSteps.isEmpty()) continue
+            val mStartTick = measureStartByNum[mNum] ?: 0L
+            val mTimeSig = prepared.score.timeSignatures.lastOrNull { it.tick <= mStartTick }
+                ?: prepared.score.initialTimeSignature
+            val mLen = (measureLenByNum[mNum]
+                ?: ((tpq.toLong() * 4L * mTimeSig.numerator.toLong()) / mTimeSig.denominator.coerceAtLeast(1).toLong()))
+                .coerceAtLeast(1L)
+            val mInfo = measureByNum[mNum] ?: MeasureInfo(mNum, mStartTick, mLen, mTimeSig)
+            map[mNum] = MeasureRestPlanner.planForMeasure(mInfo, measureSteps, StaffClef.TREBLE, tpq) to
+                MeasureRestPlanner.planForMeasure(mInfo, measureSteps, StaffClef.BASS, tpq)
+        }
+        map
     }
     val density = LocalDensity.current
     val baseStaffSpacingPx = with(density) { 10.5.dp.toPx() }.coerceIn(11f, 22f)
@@ -529,9 +577,6 @@ private fun GrandStaffSystemRow(
         val yOffset = if (hasBravura) 0f else staffSpacing * 0.52f
         val pedalY = (bassTopY + staffHeight + (verticalLayout.bottomHeadroomSp - 0.65f).coerceAtLeast(2.55f) * staffSpacing)
             .coerceAtMost(h - staffSpacing * 0.45f)
-        val measureByNum = prepared.measures.associateBy { it.number }
-        val measureLenByNum = prepared.measures.associate { it.number to it.lengthTicks }
-        val repeatByNum = score.repeatInfos.associateBy { it.measureNumber }
 
         fun tickToSystemX(tick: Long): Float? {
             for (cIdx in sysMeasures.indices) {
@@ -628,7 +673,6 @@ private fun GrandStaffSystemRow(
             }
 
             val mLengthTicks = (measureLenByNum[mNum] ?: ((tpq.toLong() * 4L * mTimeSig.numerator.toLong()) / mTimeSig.denominator.coerceAtLeast(1).toLong())).coerceAtLeast(1L)
-            val mInfo = measureByNum[mNum] ?: MeasureInfo(mNum, mStartTick, mLengthTicks, mTimeSig)
             val innerW = (mEndX - staffSpacing * 1.1f - noteAreaStart).coerceAtLeast(24f)
             val leftPad = (staffSpacing * 0.45f).coerceAtMost(innerW * 0.12f)
             val rightPad = (staffSpacing * 0.9f).coerceAtMost(innerW * 0.18f)
@@ -656,8 +700,9 @@ private fun GrandStaffSystemRow(
                 }
             }
 
-            val trebleRests = MeasureRestPlanner.planForMeasure(mInfo, measureSteps, StaffClef.TREBLE, tpq)
-            val bassRests = MeasureRestPlanner.planForMeasure(mInfo, measureSteps, StaffClef.BASS, tpq)
+            val cachedRests = restsByMeasure[mNum]
+            val trebleRests = cachedRests?.first.orEmpty()
+            val bassRests = cachedRests?.second.orEmpty()
             for (r in trebleRests) {
                 if (r.isWholeMeasure) drawWholeMeasureRest(trebleTopY, alpha = 0.85f)
                 else drawInlineRest(trebleTopY, staffSpacing, tickToMeasureX(r.startTick), hasBravura, musicPaint, palette.ink.copy(alpha = 0.68f), palette.ink, r.duration, r.dotted)
@@ -677,8 +722,8 @@ private fun GrandStaffSystemRow(
                 val step = measureSteps[localIdx]
                 val x = stepXs[localIdx]
                 val stepPos = stepPositionByTick[step.startTick] ?: -1
-                val isActive = stepPos == activeIdx && !snapshot.isComplete
-                val isCompleted = stepPos < activeIdx || snapshot.isComplete
+                val isActive = stepPos == activeIdx && !isScoreComplete
+                val isCompleted = stepPos < activeIdx || isScoreComplete
                 if (isActive) {
                     val cursorW = (innerW / measureSteps.size.coerceAtLeast(2)).coerceIn(staffSpacing * 1.8f, staffSpacing * 3.0f)
                     drawRect(
@@ -719,11 +764,7 @@ private fun GrandStaffSystemRow(
                     noteOffsetsByClef[clef] = NotationMapper.computeChordNoteheadOffsets(diatonics, clefStemUp)
                 }
 
-                val graceNotesHere = prepared.steps
-                    .firstOrNull { it.startTick == step.startTick }
-                    ?.notes
-                    ?.filter { it.event.isGrace }
-                    .orEmpty()
+                val graceNotesHere = graceNotesByTick[step.startTick].orEmpty()
                 if (graceNotesHere.isNotEmpty()) {
                     drawGraceNotes(graceNotesHere, x, trebleShift, bassShift, staffSpacing, noteRx, noteRy, stemHeight, palette, ::yForDiatonic)
                 }
@@ -737,7 +778,7 @@ private fun GrandStaffSystemRow(
                     noteHitTargets.add(NoteHitTarget(note.event, Offset(noteX, y), radius = staffSpacing * 2.2f))
                     val color = when {
                         isCompleted -> palette.noteCompleted
-                        isActive && note.event.pitch in snapshot.matchedPitches -> palette.noteCorrect
+                        isActive && note.event.pitch in activeMatchedPitches -> palette.noteCorrect
                         isActive -> palette.noteExpected
                         else -> palette.ink
                     }
@@ -821,8 +862,8 @@ private fun GrandStaffSystemRow(
                 }
 
                 // Wrong pressed keys as red ghost noteheads on the current step column
-                if (isActive && snapshot.wrongPitches.isNotEmpty()) {
-                    for (wrongPitch in snapshot.wrongPitches) {
+                if (isActive && activeWrongPitches.isNotEmpty()) {
+                    for (wrongPitch in activeWrongPitches) {
                         val wrongClef = if (wrongPitch < 60) StaffClef.BASS else StaffClef.TREBLE
                         val spelled = NotationMapper.spellPitch(wrongPitch, mKeySig.sharpsFlats)
                         val wy = yForDiatonic(spelled.diatonicIndex, wrongClef)
@@ -835,7 +876,7 @@ private fun GrandStaffSystemRow(
                 }
             }
 
-            drawBeamGroups(beamAnchors, stemHeight, staffSpacing, activeIdx, snapshot.isComplete, palette, labelPaint)
+            drawBeamGroups(beamAnchors, stemHeight, staffSpacing, activeIdx, isScoreComplete, palette, labelPaint)
         }
 
         drawTiesAndSlurs(systemCurves, noteRx, noteRy, staffSpacing, palette)
