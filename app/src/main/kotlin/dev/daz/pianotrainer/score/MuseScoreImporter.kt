@@ -94,6 +94,7 @@ object MuseScoreImporter {
             ?.takeIf { it.isNotEmpty() }
 
         val title = metaTitle ?: fallbackTitle
+        val division = textOfFirst(scoreEl, "Division")?.toIntOrNull()?.coerceAtLeast(1) ?: TARGET_TPQ
 
         val rawTempos = mutableListOf<Pair<Long, Int>>()
         val timeSignatures = mutableListOf<TimeSigChange>()
@@ -116,6 +117,9 @@ object MuseScoreImporter {
             var openHairpin: Pair<Long, Boolean>? = null // (startTick, isCrescendo)
             var openSlur = false
             var activeVoltaLabel: String? = null
+            // MuseScore 2.x spanners are opened by <HairPin id="..."> / <Pedal id="..."> / <Volta id="...">
+            // and closed later by <endSpanner id="..."/>.
+            val ms2SpannerTypeById = HashMap<String, String>()
 
             val measures = childElements(staffEl, "Measure")
             measures.forEachIndexed { mIdx, measureEl ->
@@ -126,7 +130,8 @@ object MuseScoreImporter {
                 var mVoltaStart = false
                 var mVoltaEnd = false
                 var mVoltaLabel: String? = activeVoltaLabel
-                val voices = childElements(measureEl, "voice")
+                // MuseScore 3/4 wrap measure contents in <voice> elements; MuseScore 2.x places them directly under <Measure>.
+                val voices = childElements(measureEl, "voice").ifEmpty { listOf(measureEl) }
 
                 // First pass over voice 0 to catch TimeSig at measure start before computing default length.
                 voices.firstOrNull()?.let { v0 ->
@@ -146,15 +151,81 @@ object MuseScoreImporter {
                 val expectedMeasureLen = explicitMeasureLen ?: nominalMeasureLen
 
                 voices.forEachIndexed { voiceIdx, voiceEl ->
-                    val voiceNum = voiceIdx + 1
+                    var voiceNum = voiceIdx + 1
                     var cursorTick = measureStartTick
                     var tupletNum = 1
                     var tupletDen = 1
+                    val ms2TupletById = HashMap<String, Pair<Int, Int>>()
                     var pendingSlurStart = false
                     var pendingFermata = false
 
                     for (child in childElements(voiceEl)) {
                         when (child.tagName) {
+                            "tick" -> {
+                                // MuseScore 2.x multi-voice jump: <tick>N</tick> sets absolute score tick for the next voice.
+                                val rawTick = child.textContent?.trim()?.toLongOrNull()
+                                if (rawTick != null) {
+                                    cursorTick = ((rawTick * TARGET_TPQ.toLong()) / division.toLong()).coerceAtLeast(0L)
+                                    voiceNum++
+                                }
+                            }
+
+                            "move" -> {
+                                // MuseScore 2.x relative jump inside a measure.
+                                val fracTicks = parseFractionTicks(child.textContent?.trim())
+                                if (fracTicks != null) {
+                                    cursorTick = (measureStartTick + fracTicks).coerceAtLeast(measureStartTick)
+                                }
+                            }
+
+                            "HairPin" -> if (isPrimaryStaff) {
+                                val id = child.getAttribute("id").takeIf { it.isNotBlank() }
+                                if (id != null) ms2SpannerTypeById[id] = "HairPin"
+                                val subtype = textOfFirst(child, "subtype")?.toIntOrNull() ?: 0
+                                openHairpin?.let { (st, cresc) ->
+                                    if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
+                                }
+                                openHairpin = cursorTick to (subtype == 0)
+                            }
+
+                            "Pedal" -> {
+                                val id = child.getAttribute("id").takeIf { it.isNotBlank() }
+                                if (id != null) ms2SpannerTypeById[id] = "Pedal"
+                                pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = true))
+                            }
+
+                            "Volta" -> if (isPrimaryStaff) {
+                                val id = child.getAttribute("id").takeIf { it.isNotBlank() }
+                                if (id != null) ms2SpannerTypeById[id] = "Volta"
+                                val endingsText = textOfFirst(child, "endings")?.trim()
+                                val customText = childElements(child, "Text")
+                                    .firstOrNull()?.let { textOfFirst(it, "text") }?.trim()
+                                val label = customText?.takeIf { it.isNotEmpty() }
+                                    ?: endingsText?.takeIf { it.isNotEmpty() }?.let { "$it." }
+                                    ?: "1."
+                                activeVoltaLabel = label
+                                mVoltaLabel = label
+                                mVoltaStart = true
+                            }
+
+                            "endSpanner" -> {
+                                val id = child.getAttribute("id")
+                                when (ms2SpannerTypeById.remove(id)) {
+                                    "HairPin" -> if (isPrimaryStaff) {
+                                        openHairpin?.let { (st, cresc) ->
+                                            if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
+                                        }
+                                        openHairpin = null
+                                    }
+                                    "Pedal" -> {
+                                        pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
+                                    }
+                                    "Volta" -> if (isPrimaryStaff) {
+                                        mVoltaEnd = true
+                                        activeVoltaLabel = null
+                                    }
+                                }
+                            }
                             "KeySig" -> {
                                 if (isPrimaryStaff) {
                                     val sf = textOfFirst(child, "concertKey")?.toIntOrNull()
@@ -249,8 +320,17 @@ object MuseScoreImporter {
                             }
 
                             "Tuplet" -> {
-                                tupletNum = textOfFirst(child, "normalNotes")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
-                                tupletDen = textOfFirst(child, "actualNotes")?.toIntOrNull()?.coerceAtLeast(1) ?: 3
+                                val n = textOfFirst(child, "normalNotes")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
+                                val a = textOfFirst(child, "actualNotes")?.toIntOrNull()?.coerceAtLeast(1) ?: 3
+                                val id = child.getAttribute("id").takeIf { it.isNotBlank() }
+                                if (id != null) {
+                                    // MuseScore 2.x references tuplets by id on each child <Chord>/<Rest>.
+                                    ms2TupletById[id] = n to a
+                                } else {
+                                    // MuseScore 3/4 bracket tuplets with <Tuplet> ... <endTuplet/>.
+                                    tupletNum = n
+                                    tupletDen = a
+                                }
                             }
 
                             "endTuplet" -> {
@@ -271,7 +351,8 @@ object MuseScoreImporter {
                                     parseFractionTicks(textOfFirst(child, "duration")) ?: expectedMeasureLen
                                 } else {
                                     val dots = textOfFirst(child, "dots")?.toIntOrNull() ?: 0
-                                    applyTuplet(durationTypeToTicks(durType, dots), tupletNum, tupletDen)
+                                    val (tNum, tDen) = textOfFirst(child, "Tuplet")?.let { ms2TupletById[it] } ?: (tupletNum to tupletDen)
+                                    applyTuplet(durationTypeToTicks(durType, dots), tNum, tDen)
                                 }
                                 cursorTick += durTicks
                             }
@@ -287,8 +368,14 @@ object MuseScoreImporter {
 
                                 val durType = textOfFirst(child, "durationType")
                                 val dots = textOfFirst(child, "dots")?.toIntOrNull() ?: 0
-                                val durTicks = applyTuplet(durationTypeToTicks(durType, dots), tupletNum, tupletDen)
+                                val (tNum, tDen) = textOfFirst(child, "Tuplet")?.let { ms2TupletById[it] } ?: (tupletNum to tupletDen)
+                                val durTicks = applyTuplet(durationTypeToTicks(durType, dots), tNum, tDen)
                                     .coerceAtLeast(1L)
+
+                                // MuseScore 2.x slur markers live directly on <Chord> as <Slur type="start|stop" id="..."/>.
+                                val ms2Slurs = childElements(child, "Slur")
+                                val ms2SlurStart = ms2Slurs.any { it.getAttribute("type") == "start" }
+                                val ms2SlurEnd = ms2Slurs.any { it.getAttribute("type") == "stop" }
 
                                 var chordStaccato = false
                                 var chordAccent = false
@@ -312,6 +399,7 @@ object MuseScoreImporter {
 
                                 val chordNotes = childElements(child, "Note")
                                 var slurConsumed = false
+                                var slurEndConsumed = false
                                 for (noteEl in chordNotes) {
                                     val pitch = textOfFirst(noteEl, "pitch")?.toIntOrNull()?.coerceIn(0, 127) ?: continue
                                     val fingering = childElements(noteEl, "Fingering")
@@ -321,10 +409,14 @@ object MuseScoreImporter {
                                         ?.digitToIntOrNull()
                                     val tieSpanners = childElements(noteEl, "Spanner")
                                         .filter { it.getAttribute("type") == "Tie" }
-                                    val tieStart = tieSpanners.any { childElements(it, "Tie").isNotEmpty() || childElements(it, "next").isNotEmpty() }
-                                    val tieStop = tieSpanners.any { childElements(it, "prev").isNotEmpty() }
-                                    val slurStartNow = pendingSlurStart && !slurConsumed
+                                    val tieStart = tieSpanners.any { childElements(it, "Tie").isNotEmpty() || childElements(it, "next").isNotEmpty() } ||
+                                        childElements(noteEl, "Tie").isNotEmpty()
+                                    val tieStop = tieSpanners.any { childElements(it, "prev").isNotEmpty() } ||
+                                        childElements(noteEl, "endSpanner").isNotEmpty()
+                                    val slurStartNow = (pendingSlurStart || ms2SlurStart) && !slurConsumed
                                     if (slurStartNow) slurConsumed = true
+                                    val slurEndNow = ms2SlurEnd && !slurEndConsumed
+                                    if (slurEndNow) slurEndConsumed = true
 
                                     notesByStaff.getOrPut(staffNum) { mutableListOf() }.add(
                                         RawNote(
@@ -336,7 +428,7 @@ object MuseScoreImporter {
                                             tieStart = tieStart,
                                             tieStop = tieStop,
                                             slurStart = slurStartNow,
-                                            slurEnd = false,
+                                            slurEnd = slurEndNow,
                                             staccato = chordStaccato,
                                             accent = chordAccent,
                                             fermata = chordFermata,

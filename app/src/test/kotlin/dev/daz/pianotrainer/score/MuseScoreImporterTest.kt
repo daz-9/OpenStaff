@@ -124,4 +124,56 @@ class MuseScoreImporterTest {
         assertEquals(3, score.parts[0].notes.size)
         assertEquals(1, score.parts[1].notes.size)
     }
+
+    @Test
+    fun parsesMuseScore2WithoutVoiceWrappers() {
+        val ms2Mscx = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <museScore version="2.06">
+              <Score>
+                <Division>480</Division>
+                <metaTag name="workTitle">MS2 Nocturne Test</metaTag>
+                <Staff id="1">
+                  <Measure number="1">
+                    <KeySig><accidental>-3</accidental></KeySig>
+                    <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+                    <HairPin id="5"><subtype>0</subtype></HairPin>
+                    <Tuplet id="1"><normalNotes>2</normalNotes><actualNotes>3</actualNotes></Tuplet>
+                    <Chord><Tuplet>1</Tuplet><durationType>eighth</durationType><Slur type="start" id="2"/><Note><pitch>70</pitch></Note></Chord>
+                    <Chord><Tuplet>1</Tuplet><durationType>eighth</durationType><Note><pitch>72</pitch></Note></Chord>
+                    <Chord><Tuplet>1</Tuplet><durationType>eighth</durationType><Slur type="stop" id="2"/><Note><Tie id="3"/><pitch>75</pitch></Note></Chord>
+                    <Chord><durationType>quarter</durationType><Note><endSpanner id="3"/><pitch>75</pitch></Note></Chord>
+                    <endSpanner id="5"/>
+                    <tick>0</tick>
+                    <Chord><durationType>half</durationType><Note><pitch>63</pitch></Note></Chord>
+                  </Measure>
+                </Staff>
+                <Staff id="2">
+                  <Measure number="1">
+                    <Pedal id="9"/>
+                    <Chord><durationType>whole</durationType><Note><pitch>51</pitch></Note></Chord>
+                    <endSpanner id="9"/>
+                  </Measure>
+                </Staff>
+              </Score>
+            </museScore>
+        """.trimIndent()
+
+        val score = MuseScoreImporter.import(ms2Mscx.toByteArray(), isCompressedMscz = false)
+        assertEquals("MS2 Nocturne Test", score.title)
+        assertEquals(-3, score.initialKeySignature.sharpsFlats)
+        assertEquals(2, score.parts.size)
+        // Voice 1 has 3 triplet notes (4th note is tieStop -> filtered) + Voice 2 half note at tick 0 = 4 notes
+        assertEquals(4, score.parts[0].notes.size)
+        assertEquals(160L, score.parts[0].notes.first { it.pitch == 70 }.durationTicks)
+        assertTrue(score.parts[0].notes.first { it.pitch == 70 }.slurStart)
+        assertTrue(score.parts[0].notes.first { it.pitch == 75 }.slurEnd)
+        assertTrue(score.parts[0].notes.first { it.pitch == 75 }.tieStart)
+        assertEquals(2, score.parts[0].notes.first { it.pitch == 63 }.voice)
+        assertEquals(0L, score.parts[0].notes.first { it.pitch == 63 }.startTick)
+        assertEquals(1, score.parts[1].notes.size)
+        assertEquals(1, score.hairpins.size)
+        assertTrue(score.hairpins[0].isCrescendo)
+        assertEquals(2, score.pedalMarkings.size)
+    }
 }
