@@ -111,9 +111,14 @@ class PracticeEngine(
 
     fun setHandFilter(filter: PracticeHandFilter) {
         if (handFilter == filter) return
+        val currentTick = activeSteps.getOrNull(currentStepIndex)?.startTick
         handFilter = filter
         activeSteps = filterSteps()
-        currentStepIndex = 0
+        currentStepIndex = when {
+            activeSteps.isEmpty() -> 0
+            currentTick == null -> 0
+            else -> activeSteps.indexOfFirst { it.startTick >= currentTick }.takeIf { it >= 0 } ?: activeSteps.lastIndex
+        }
         completedRepeats.clear()
         isComplete = activeSteps.isEmpty()
     }

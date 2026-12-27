@@ -658,10 +658,6 @@ fun PracticeScreen(
             onHandFilterChange = { option ->
                 handFilter = option
                 engine.setHandFilter(option)
-                val loop = activeLoopRange
-                if (loop != null) {
-                    engine.setMeasureLoop(loop.first, loop.last)
-                }
                 snapshot = engine.snapshot()
             },
             onToggleTempoMode = {
@@ -708,10 +704,6 @@ fun PracticeScreen(
             onHandFilterChange = { option ->
                 handFilter = option
                 engine.setHandFilter(option)
-                val loop = activeLoopRange
-                if (loop != null) {
-                    engine.setMeasureLoop(loop.first, loop.last)
-                }
                 snapshot = engine.snapshot()
             },
             onToggleTempoMode = {

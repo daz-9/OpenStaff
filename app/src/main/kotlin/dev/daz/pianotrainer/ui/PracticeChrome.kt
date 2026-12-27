@@ -789,8 +789,8 @@ internal fun QuickPracticeSettingsDialog(
     ) {
         Surface(
             modifier = Modifier
-                .padding(24.dp)
-                .widthIn(min = 320.dp, max = 420.dp)
+                .padding(20.dp)
+                .widthIn(min = 320.dp, max = 400.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -802,110 +802,20 @@ internal fun QuickPracticeSettingsDialog(
             shadowElevation = 12.dp,
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    text = "Quick Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Hands",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        val hands = PracticeHandFilter.entries
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            hands.forEachIndexed { idx, option ->
-                                val label = when (option) {
-                                    PracticeHandFilter.BOTH -> "Both"
-                                    PracticeHandFilter.RIGHT -> "Right"
-                                    PracticeHandFilter.LEFT -> "Left"
-                                }
-                                SegmentedButton(
-                                    selected = handFilter == option,
-                                    onClick = { onHandFilterChange(option) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = hands.size),
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Pacing & Display",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = tempoMode,
-                                onClick = onToggleTempoMode,
-                                label = { Text("Tempo") },
-                            )
-                            FilterChip(
-                                selected = isTempoPlaying,
-                                onClick = onTogglePlay,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isTempoPlaying) AppIcons.Stop else AppIcons.PlayArrow,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                                label = { Text(if (isTempoPlaying) "Stop" else "Play") },
-                            )
-                            FilterChip(
-                                selected = simpleMode,
-                                onClick = onToggleSimpleMode,
-                                label = { Text("Simple") },
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
-                                selected = darkSheetMusic,
-                                onClick = onToggleDarkSheetMusic,
-                                label = { Text("Dark Sheet") },
-                            )
-                            FilterChip(
-                                selected = autoFingering,
-                                onClick = onToggleAutoFingering,
-                                label = { Text("Auto-Fingering") },
-                            )
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                onDismiss()
-                                onStartLoopSelection()
-                            },
-                        ) {
-                            Text(if (hasActiveLoop) "Edit Loop" else "Repeat Bars")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onResetToBeginning()
-                                onDismiss()
-                            },
-                        ) {
-                            Text("Reset")
-                        }
-                    }
-                }
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Text(
+                        text = "Quick Settings",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     TextButton(
                         onClick = {
                             onDismiss()
@@ -914,12 +824,142 @@ internal fun QuickPracticeSettingsDialog(
                     ) {
                         Text("All Tools…")
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = onDismiss) {
+                }
+
+                val hands = PracticeHandFilter.entries
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    hands.forEachIndexed { idx, option ->
+                        val label = when (option) {
+                            PracticeHandFilter.BOTH -> "Both"
+                            PracticeHandFilter.RIGHT -> "Right"
+                            PracticeHandFilter.LEFT -> "Left"
+                        }
+                        SegmentedButton(
+                            selected = handFilter == option,
+                            onClick = { onHandFilterChange(option) },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = hands.size),
+                            label = { Text(label) },
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        QuickToggleChip(
+                            label = "Tempo",
+                            selected = tempoMode,
+                            onClick = onToggleTempoMode,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickToggleChip(
+                            label = if (isTempoPlaying) "Stop" else "Play",
+                            selected = isTempoPlaying,
+                            onClick = onTogglePlay,
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = if (isTempoPlaying) AppIcons.Stop else AppIcons.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        QuickToggleChip(
+                            label = "Simple",
+                            selected = simpleMode,
+                            onClick = onToggleSimpleMode,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickToggleChip(
+                            label = "Dark Sheet",
+                            selected = darkSheetMusic,
+                            onClick = onToggleDarkSheetMusic,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        QuickToggleChip(
+                            label = "Auto-Finger",
+                            selected = autoFingering,
+                            onClick = onToggleAutoFingering,
+                            modifier = Modifier.weight(1f),
+                        )
+                        QuickToggleChip(
+                            label = if (hasActiveLoop) "Edit Loop" else "Repeat Bars",
+                            selected = hasActiveLoop,
+                            onClick = {
+                                onDismiss()
+                                onStartLoopSelection()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            onResetToBeginning()
+                            onDismiss()
+                        },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Reset")
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Text("Done")
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun QuickToggleChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+) {
+    val corner by animateDpAsState(
+        targetValue = if (selected) 12.dp else 20.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "quickToggleCorner",
+    )
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        shape = RoundedCornerShape(corner),
+        leadingIcon = leadingIcon,
+        label = {
+            Text(
+                text = label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier,
+    )
 }

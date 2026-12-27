@@ -230,4 +230,47 @@ class PracticeEngineTest {
         engine.onNoteOn(60); engine.onNoteOff(60)
         assertEquals(2, engine.snapshot().currentMeasure)
     }
+
+    @Test
+    fun setHandFilter_preservesCurrentMeasurePosition() {
+        val steps = listOf(
+            PracticeStep(0L, 1, listOf(
+                PositionedNote(NoteEvent(0, 60, 0L, 480L, 0L, 500L), StaffClef.TREBLE, 0, HandAssignment.RIGHT),
+                PositionedNote(NoteEvent(1, 48, 0L, 480L, 0L, 500L), StaffClef.BASS, 0, HandAssignment.LEFT),
+            )),
+            PracticeStep(1920L, 2, listOf(
+                PositionedNote(NoteEvent(0, 62, 1920L, 480L, 2000L, 500L), StaffClef.TREBLE, 1, HandAssignment.RIGHT),
+                PositionedNote(NoteEvent(1, 50, 1920L, 480L, 2000L, 500L), StaffClef.BASS, 1, HandAssignment.LEFT),
+            )),
+            PracticeStep(3840L, 3, listOf(
+                PositionedNote(NoteEvent(0, 64, 3840L, 480L, 4000L, 500L), StaffClef.TREBLE, 2, HandAssignment.RIGHT),
+                PositionedNote(NoteEvent(1, 52, 3840L, 480L, 4000L, 500L), StaffClef.BASS, 2, HandAssignment.LEFT),
+            )),
+        )
+        val base = buildPreparedScore()
+        val prepared = PreparedScore(
+            score = base.score,
+            steps = steps,
+            measures = listOf(
+                MeasureInfo(1, 0L, 1920L, TimeSigChange(0L, 4, 4)),
+                MeasureInfo(2, 1920L, 1920L, TimeSigChange(0L, 4, 4)),
+                MeasureInfo(3, 3840L, 1920L, TimeSigChange(0L, 4, 4)),
+            ),
+        )
+        val engine = PracticeEngine(prepared)
+        engine.jumpToStep(1) // Bar 2
+        assertEquals(2, engine.snapshot().currentMeasure)
+
+        engine.setHandFilter(PracticeHandFilter.RIGHT)
+        assertEquals(2, engine.snapshot().currentMeasure)
+        assertEquals(setOf(62), engine.snapshot().expectedPitches)
+
+        engine.setHandFilter(PracticeHandFilter.LEFT)
+        assertEquals(2, engine.snapshot().currentMeasure)
+        assertEquals(setOf(50), engine.snapshot().expectedPitches)
+
+        engine.setHandFilter(PracticeHandFilter.BOTH)
+        assertEquals(2, engine.snapshot().currentMeasure)
+        assertEquals(setOf(62, 50), engine.snapshot().expectedPitches)
+    }
 }
