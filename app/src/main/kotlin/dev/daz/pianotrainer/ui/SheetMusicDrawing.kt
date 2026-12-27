@@ -69,6 +69,19 @@ internal fun DrawScope.drawSystemFrameAndClefs(
     }
 }
 
+internal fun computeSystemHeaderX(
+    leftMargin: Float,
+    staffSpacing: Float,
+    sysIdx: Int,
+    sysKeySig: KeySigChange,
+): Float {
+    var headerX = leftMargin + staffSpacing * 3.1f
+    val keyCount = NotationMapper.keySignaturePositions(sysKeySig.sharpsFlats, StaffClef.TREBLE).size
+    headerX += keyCount * (staffSpacing * 0.78f) + staffSpacing * 0.65f
+    headerX += if (sysIdx == 0) staffSpacing * 1.95f else staffSpacing * 0.5f
+    return headerX
+}
+
 internal fun DrawScope.drawSystemKeyAndTimeHeader(
     leftMargin: Float,
     trebleTopY: Float,

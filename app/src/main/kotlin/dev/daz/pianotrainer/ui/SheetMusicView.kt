@@ -445,13 +445,204 @@ private fun GrandStaffSystemRow(
     val currentLongPressQuickEnabled by rememberUpdatedState(longPressQuickSettingsEnabled)
     val currentLongPressFingeringEnabled by rememberUpdatedState(longPressFingeringEnabled)
 
-    Canvas(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(rowHeightDp)
-            .graphicsLayer()
-            .background(palette.background)
-            .pointerHoverIcon(PointerIcon.Hand)
+            .background(palette.background),
+    ) {
+        // Layer 1: Static engraving (cached in its own GPU RenderNode; never re-records during playhead/MIDI updates).
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer(),
+        ) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+
+            val staffSpacing = baseStaffSpacingPx
+            val halfStep = staffSpacing / 2f
+            val staffHeight = staffSpacing * 4f
+            val interStaffGap = verticalLayout.interStaffGapSp * staffSpacing
+            val extraCenterOffset = ((h - verticalLayout.totalHeightSp * staffSpacing) / 2f).coerceAtLeast(0f)
+            val trebleTopY = verticalLayout.topHeadroomSp * staffSpacing + extraCenterOffset
+            val bassTopY = trebleTopY + staffHeight + interStaffGap
+            val dynamicsY = trebleTopY + staffHeight + interStaffGap * 0.54f
+
+            val leftMargin = (w * 0.03f).coerceIn(28f, 52f)
+            val rightMargin = w - leftMargin
+            val score = prepared.score
+            val tpq = score.ticksPerQuarter.coerceAtLeast(1)
+
+            val firstMeasureTick = measureStartByNum[sysMeasures.first()] ?: 0L
+            val sysKeySig = score.keySignatures.lastOrNull { it.tick <= firstMeasureTick } ?: score.initialKeySignature
+            val sysTimeSig = score.timeSignatures.lastOrNull { it.tick <= firstMeasureTick } ?: score.initialTimeSignature
+
+            fun yForDiatonic(diatonicIndex: Int, clef: StaffClef): Float {
+                return if (clef == StaffClef.TREBLE) {
+                    (trebleTopY + staffHeight) - (diatonicIndex - NotationMapper.TREBLE_BOTTOM_LINE) * halfStep
+                } else {
+                    (bassTopY + staffHeight) - (diatonicIndex - NotationMapper.BASS_BOTTOM_LINE) * halfStep
+                }
+            }
+
+            drawSystemFrameAndClefs(leftMargin, rightMargin, trebleTopY, bassTopY, staffSpacing, staffHeight, palette, hasBravura, musicPaint)
+
+            val headerX = drawSystemKeyAndTimeHeader(
+                leftMargin, trebleTopY, bassTopY, staffSpacing, sysIdx,
+                sysKeySig, sysTimeSig, hasBravura, musicPaint, timeSigPaint, ::yForDiatonic,
+            )
+
+            val contentWidth = (rightMargin - headerX).coerceAtLeast(100f)
+            val measureWidth = contentWidth / measuresPerSystem.toFloat()
+
+            var prevKeySig = sysKeySig
+            var prevTimeSig = sysTimeSig
+            val sharpGlyph = if (hasBravura) Smufl.SHARP else "♯"
+            val flatGlyph = if (hasBravura) Smufl.FLAT else "♭"
+            val yOffset = if (hasBravura) 0f else staffSpacing * 0.52f
+            val pedalY = (bassTopY + staffHeight + (verticalLayout.bottomHeadroomSp - 0.65f).coerceAtLeast(2.55f) * staffSpacing)
+                .coerceAtMost(h - staffSpacing * 0.45f)
+
+            fun tickToSystemX(tick: Long): Float? {
+                for (cIdx in sysMeasures.indices) {
+                    val mn = sysMeasures[cIdx]
+                    val ms = measureStartByNum[mn] ?: continue
+                    val ml = (measureLenByNum[mn] ?: (tpq.toLong() * 4L)).coerceAtLeast(1L)
+                    if (tick in ms..(ms + ml)) {
+                        val mx = headerX + cIdx * measureWidth
+                        val frac = ((tick - ms).toDouble() / ml.toDouble()).toFloat().coerceIn(0f, 1f)
+                        return mx + staffSpacing * 1.1f + frac * (measureWidth - staffSpacing * 1.8f).coerceAtLeast(12f)
+                    }
+                }
+                return null
+            }
+
+            for (mCol in sysMeasures.indices) {
+                val mNum = sysMeasures[mCol]
+                val mStartX = headerX + mCol * measureWidth
+                val mEndX = mStartX + measureWidth
+                val mStartTick = measureStartByNum[mNum] ?: 0L
+                val mKeySig = score.keySignatures.lastOrNull { it.tick <= mStartTick } ?: score.initialKeySignature
+                val mTimeSig = score.timeSignatures.lastOrNull { it.tick <= mStartTick } ?: score.initialTimeSignature
+
+                labelPaint.textSize = (staffSpacing * 1.05f).coerceIn(15f, 22f)
+                drawContext.canvas.nativeCanvas.drawText(mNum.toString(), mStartX + 6f, trebleTopY - staffSpacing * 0.55f, labelPaint)
+
+                val repInfo = repeatByNum[mNum]
+                drawMeasureBarlinesAndVolta(
+                    mStartX, mEndX, mCol, mNum, lastMeasureNumber,
+                    trebleTopY, bassTopY, staffSpacing, staffHeight, repInfo, palette, labelPaint,
+                )
+
+                var noteAreaStart = mStartX + staffSpacing * (if (repInfo?.repeatStart == true) 2.1f else 1.25f)
+                if (mCol > 0 && mKeySig.sharpsFlats != prevKeySig.sharpsFlats) {
+                    val inlineGlyph = if (mKeySig.sharpsFlats > 0) sharpGlyph else flatGlyph
+                    musicPaint.textSize = if (hasBravura) staffSpacing * 3.4f else staffSpacing * 1.65f
+                    val tk = NotationMapper.keySignaturePositions(mKeySig.sharpsFlats, StaffClef.TREBLE)
+                    val bk = NotationMapper.keySignaturePositions(mKeySig.sharpsFlats, StaffClef.BASS)
+                    for (k in tk.indices) {
+                        val x = noteAreaStart + k * (staffSpacing * 0.68f)
+                        drawContext.canvas.nativeCanvas.drawText(inlineGlyph, x, yForDiatonic(tk[k], StaffClef.TREBLE) + yOffset, musicPaint)
+                        drawContext.canvas.nativeCanvas.drawText(inlineGlyph, x, yForDiatonic(bk[k], StaffClef.BASS) + yOffset, musicPaint)
+                    }
+                    noteAreaStart += tk.size * (staffSpacing * 0.68f) + staffSpacing * 0.6f
+                }
+                if (mCol > 0 && (mTimeSig.numerator != prevTimeSig.numerator || mTimeSig.denominator != prevTimeSig.denominator)) {
+                    timeSigPaint.textSize = staffSpacing * 2.0f
+                    for (topY in listOf(trebleTopY, bassTopY)) {
+                        drawContext.canvas.nativeCanvas.drawText(mTimeSig.numerator.toString(), noteAreaStart, topY + staffSpacing * 1.78f, timeSigPaint)
+                        drawContext.canvas.nativeCanvas.drawText(mTimeSig.denominator.toString(), noteAreaStart, topY + staffSpacing * 3.78f, timeSigPaint)
+                    }
+                    noteAreaStart += staffSpacing * 1.4f
+                }
+                prevKeySig = mKeySig
+                prevTimeSig = mTimeSig
+
+                val measureSteps = stepsByMeasure[mNum].orEmpty()
+                val midX = mStartX + measureWidth / 2f
+
+                fun drawWholeMeasureRest(topY: Float, alpha: Float = 1f) {
+                    if (hasBravura) {
+                        musicPaint.textSize = staffSpacing * 3.9f
+                        musicPaint.color = palette.ink.copy(alpha = alpha).toArgb()
+                        drawContext.canvas.nativeCanvas.drawText(Smufl.REST_WHOLE, midX, topY + staffSpacing, musicPaint)
+                        musicPaint.color = palette.ink.toArgb()
+                    } else {
+                        drawRect(palette.ink.copy(alpha = alpha), Offset(midX - staffSpacing * 0.58f, topY + staffSpacing), Size(staffSpacing * 1.15f, staffSpacing * 0.46f))
+                    }
+                }
+
+                if (measureSteps.isEmpty()) {
+                    drawWholeMeasureRest(trebleTopY)
+                    drawWholeMeasureRest(bassTopY)
+                    continue
+                }
+
+                val mLengthTicks = (measureLenByNum[mNum] ?: ((tpq.toLong() * 4L * mTimeSig.numerator.toLong()) / mTimeSig.denominator.coerceAtLeast(1).toLong())).coerceAtLeast(1L)
+                val innerW = (mEndX - staffSpacing * 1.1f - noteAreaStart).coerceAtLeast(24f)
+                val leftPad = (staffSpacing * 0.45f).coerceAtMost(innerW * 0.12f)
+                val rightPad = (staffSpacing * 0.9f).coerceAtMost(innerW * 0.18f)
+                val usableW = (innerW - leftPad - rightPad).coerceAtLeast(12f)
+
+                fun tickToMeasureX(tick: Long): Float {
+                    val frac = ((tick - mStartTick).toDouble() / mLengthTicks.toDouble()).toFloat().coerceIn(0f, 1f)
+                    return noteAreaStart + leftPad + frac * usableW
+                }
+
+                val cachedRests = restsByMeasure[mNum]
+                for (r in cachedRests?.first.orEmpty()) {
+                    if (r.isWholeMeasure) drawWholeMeasureRest(trebleTopY, alpha = 0.85f)
+                    else drawInlineRest(trebleTopY, staffSpacing, tickToMeasureX(r.startTick), hasBravura, musicPaint, palette.ink.copy(alpha = 0.68f), palette.ink, r.duration, r.dotted)
+                }
+                for (r in cachedRests?.second.orEmpty()) {
+                    if (r.isWholeMeasure) drawWholeMeasureRest(bassTopY, alpha = 0.85f)
+                    else drawInlineRest(bassTopY, staffSpacing, tickToMeasureX(r.startTick), hasBravura, musicPaint, palette.ink.copy(alpha = 0.68f), palette.ink, r.duration, r.dotted)
+                }
+
+                val trebleShift = octavaByMeasure[mNum to StaffClef.TREBLE] ?: 0
+                val bassShift = octavaByMeasure[mNum to StaffClef.BASS] ?: 0
+                drawOctavaBrackets(trebleShift, bassShift, noteAreaStart, mEndX, trebleTopY, bassTopY, staffSpacing, staffHeight, palette, labelPaint)
+
+                val stepXs = FloatArray(measureSteps.size) { i -> tickToMeasureX(measureSteps[i].startTick) }
+                if (stepXs.size > 1) {
+                    val minGap = minOf(staffSpacing * 2.0f, usableW / stepXs.size.toFloat())
+                    for (i in 1 until stepXs.size) {
+                        if (stepXs[i] - stepXs[i - 1] < minGap) stepXs[i] = stepXs[i - 1] + minGap
+                    }
+                    val maxAllowed = noteAreaStart + leftPad + usableW
+                    if (stepXs.last() > maxAllowed) {
+                        val overflow = stepXs.last() - maxAllowed
+                        for (i in stepXs.indices) stepXs[i] = (stepXs[i] - overflow).coerceAtLeast(noteAreaStart + leftPad)
+                    }
+                }
+                val drawnDynamics = HashSet<Long>()
+                for (localIdx in measureSteps.indices) {
+                    val step = measureSteps[localIdx]
+                    val nextTick = measureSteps.getOrNull(localIdx + 1)?.startTick ?: (mStartTick + tpq * 16L)
+                    val dyn = score.dynamics.firstOrNull { d -> d.tick >= step.startTick && d.tick < nextTick && d.tick !in drawnDynamics }
+                    if (dyn != null) {
+                        drawnDynamics.add(dyn.tick)
+                        dynamicsPaint.textSize = (staffSpacing * 1.45f).coerceIn(18f, 26f)
+                        drawContext.canvas.nativeCanvas.drawText(dyn.label, stepXs[localIdx], dynamicsY, dynamicsPaint)
+                    }
+                }
+            }
+
+            val sysStartTick = measureStartByNum[sysMeasures.first()] ?: 0L
+            val lastM = sysMeasures.last()
+            val sysEndTick = (measureStartByNum[lastM] ?: sysStartTick) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
+            drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, headerX + sysMeasures.size * measureWidth, dynamicsY, staffSpacing, palette, ::tickToSystemX)
+            drawPedalMarkings(score.pedalMarkings, sysStartTick, sysEndTick, headerX, rightMargin, pedalY, staffSpacing, hasBravura, palette, musicPaint, ::tickToSystemX)
+        }
+
+        // Layer 2: Dynamic notes, playhead, loops & touch feedback (pointer input lives here).
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer()
+                .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(Unit) {
                 // Mouse-only hover note highlight (ignore touch drags and 2-finger taps).
                 awaitPointerEventScope {
@@ -560,12 +751,7 @@ private fun GrandStaffSystemRow(
             }
         }
 
-        drawSystemFrameAndClefs(leftMargin, rightMargin, trebleTopY, bassTopY, staffSpacing, staffHeight, palette, hasBravura, musicPaint)
-
-        val headerX = drawSystemKeyAndTimeHeader(
-            leftMargin, trebleTopY, bassTopY, staffSpacing, sysIdx,
-            sysKeySig, sysTimeSig, hasBravura, musicPaint, timeSigPaint, ::yForDiatonic,
-        )
+        val headerX = computeSystemHeaderX(leftMargin, staffSpacing, sysIdx, sysKeySig)
 
         val contentWidth = (rightMargin - headerX).coerceAtLeast(100f)
         val measureWidth = contentWidth / measuresPerSystem.toFloat()
@@ -576,23 +762,6 @@ private fun GrandStaffSystemRow(
         val sharpGlyph = if (hasBravura) Smufl.SHARP else "♯"
         val flatGlyph = if (hasBravura) Smufl.FLAT else "♭"
         val naturalGlyph = if (hasBravura) Smufl.NATURAL else "♮"
-        val yOffset = if (hasBravura) 0f else staffSpacing * 0.52f
-        val pedalY = (bassTopY + staffHeight + (verticalLayout.bottomHeadroomSp - 0.65f).coerceAtLeast(2.55f) * staffSpacing)
-            .coerceAtMost(h - staffSpacing * 0.45f)
-
-        fun tickToSystemX(tick: Long): Float? {
-            for (cIdx in sysMeasures.indices) {
-                val mn = sysMeasures[cIdx]
-                val ms = measureStartByNum[mn] ?: continue
-                val ml = (measureLenByNum[mn] ?: (tpq.toLong() * 4L)).coerceAtLeast(1L)
-                if (tick in ms..(ms + ml)) {
-                    val mx = headerX + cIdx * measureWidth
-                    val frac = ((tick - ms).toDouble() / ml.toDouble()).toFloat().coerceIn(0f, 1f)
-                    return mx + staffSpacing * 1.1f + frac * (measureWidth - staffSpacing * 1.8f).coerceAtLeast(12f)
-                }
-            }
-            return null
-        }
 
         for (mCol in sysMeasures.indices) {
             val mNum = sysMeasures[mCol]
@@ -620,59 +789,22 @@ private fun GrandStaffSystemRow(
                 drawRect(palette.loopActiveBorder.copy(alpha = 0.65f), mRect.topLeft, mRect.size, style = Stroke(width = 2f))
             }
 
-            labelPaint.textSize = (staffSpacing * 1.05f).coerceIn(15f, 22f)
-            drawContext.canvas.nativeCanvas.drawText(mNum.toString(), mStartX + 6f, trebleTopY - staffSpacing * 0.55f, labelPaint)
-
             val repInfo = repeatByNum[mNum]
-            drawMeasureBarlinesAndVolta(
-                mStartX, mEndX, mCol, mNum, lastMeasureNumber,
-                trebleTopY, bassTopY, staffSpacing, staffHeight, repInfo, palette, labelPaint,
-            )
 
-            // Inline mid-piece key / time signature changes
+            // Mirror inline mid-piece key / time signature width advance (drawn in static layer)
             var noteAreaStart = mStartX + staffSpacing * (if (repInfo?.repeatStart == true) 2.1f else 1.25f)
             if (mCol > 0 && mKeySig.sharpsFlats != prevKeySig.sharpsFlats) {
-                val inlineGlyph = if (mKeySig.sharpsFlats > 0) sharpGlyph else flatGlyph
-                musicPaint.textSize = if (hasBravura) staffSpacing * 3.4f else staffSpacing * 1.65f
-                val tk = NotationMapper.keySignaturePositions(mKeySig.sharpsFlats, StaffClef.TREBLE)
-                val bk = NotationMapper.keySignaturePositions(mKeySig.sharpsFlats, StaffClef.BASS)
-                for (k in tk.indices) {
-                    val x = noteAreaStart + k * (staffSpacing * 0.68f)
-                    drawContext.canvas.nativeCanvas.drawText(inlineGlyph, x, yForDiatonic(tk[k], StaffClef.TREBLE) + yOffset, musicPaint)
-                    drawContext.canvas.nativeCanvas.drawText(inlineGlyph, x, yForDiatonic(bk[k], StaffClef.BASS) + yOffset, musicPaint)
-                }
-                noteAreaStart += tk.size * (staffSpacing * 0.68f) + staffSpacing * 0.6f
+                val tkCount = NotationMapper.keySignaturePositions(mKeySig.sharpsFlats, StaffClef.TREBLE).size
+                noteAreaStart += tkCount * (staffSpacing * 0.68f) + staffSpacing * 0.6f
             }
             if (mCol > 0 && (mTimeSig.numerator != prevTimeSig.numerator || mTimeSig.denominator != prevTimeSig.denominator)) {
-                timeSigPaint.textSize = staffSpacing * 2.0f
-                for (topY in listOf(trebleTopY, bassTopY)) {
-                    drawContext.canvas.nativeCanvas.drawText(mTimeSig.numerator.toString(), noteAreaStart, topY + staffSpacing * 1.78f, timeSigPaint)
-                    drawContext.canvas.nativeCanvas.drawText(mTimeSig.denominator.toString(), noteAreaStart, topY + staffSpacing * 3.78f, timeSigPaint)
-                }
                 noteAreaStart += staffSpacing * 1.4f
             }
             prevKeySig = mKeySig
             prevTimeSig = mTimeSig
 
             val measureSteps = stepsByMeasure[mNum].orEmpty()
-            val midX = mStartX + measureWidth / 2f
-
-            fun drawWholeMeasureRest(topY: Float, alpha: Float = 1f) {
-                if (hasBravura) {
-                    musicPaint.textSize = staffSpacing * 3.9f
-                    musicPaint.color = palette.ink.copy(alpha = alpha).toArgb()
-                    drawContext.canvas.nativeCanvas.drawText(Smufl.REST_WHOLE, midX, topY + staffSpacing, musicPaint)
-                    musicPaint.color = palette.ink.toArgb()
-                } else {
-                    drawRect(palette.ink.copy(alpha = alpha), Offset(midX - staffSpacing * 0.58f, topY + staffSpacing), Size(staffSpacing * 1.15f, staffSpacing * 0.46f))
-                }
-            }
-
-            if (measureSteps.isEmpty()) {
-                drawWholeMeasureRest(trebleTopY)
-                drawWholeMeasureRest(bassTopY)
-                continue
-            }
+            if (measureSteps.isEmpty()) continue
 
             val mLengthTicks = (measureLenByNum[mNum] ?: ((tpq.toLong() * 4L * mTimeSig.numerator.toLong()) / mTimeSig.denominator.coerceAtLeast(1).toLong())).coerceAtLeast(1L)
             val innerW = (mEndX - staffSpacing * 1.1f - noteAreaStart).coerceAtLeast(24f)
@@ -702,23 +834,9 @@ private fun GrandStaffSystemRow(
                 }
             }
 
-            val cachedRests = restsByMeasure[mNum]
-            val trebleRests = cachedRests?.first.orEmpty()
-            val bassRests = cachedRests?.second.orEmpty()
-            for (r in trebleRests) {
-                if (r.isWholeMeasure) drawWholeMeasureRest(trebleTopY, alpha = 0.85f)
-                else drawInlineRest(trebleTopY, staffSpacing, tickToMeasureX(r.startTick), hasBravura, musicPaint, palette.ink.copy(alpha = 0.68f), palette.ink, r.duration, r.dotted)
-            }
-            for (r in bassRests) {
-                if (r.isWholeMeasure) drawWholeMeasureRest(bassTopY, alpha = 0.85f)
-                else drawInlineRest(bassTopY, staffSpacing, tickToMeasureX(r.startTick), hasBravura, musicPaint, palette.ink.copy(alpha = 0.68f), palette.ink, r.duration, r.dotted)
-            }
-
             val beamAnchors = mutableListOf<StemAnchor>()
-            val drawnDynamics = HashSet<Long>()
             val trebleShift = octavaByMeasure[mNum to StaffClef.TREBLE] ?: 0
             val bassShift = octavaByMeasure[mNum to StaffClef.BASS] ?: 0
-            drawOctavaBrackets(trebleShift, bassShift, noteAreaStart, mEndX, trebleTopY, bassTopY, staffSpacing, staffHeight, palette, labelPaint)
 
             for (localIdx in measureSteps.indices) {
                 val step = measureSteps[localIdx]
@@ -733,14 +851,6 @@ private fun GrandStaffSystemRow(
                         topLeft = Offset(x - cursorW / 2f, trebleTopY - staffSpacing * 0.9f),
                         size = Size(cursorW, grandHeight + staffSpacing * 1.8f),
                     )
-                }
-
-                val nextTick = measureSteps.getOrNull(localIdx + 1)?.startTick ?: (mStartTick + tpq * 16L)
-                val dyn = score.dynamics.firstOrNull { d -> d.tick >= step.startTick && d.tick < nextTick && d.tick !in drawnDynamics }
-                if (dyn != null) {
-                    drawnDynamics.add(dyn.tick)
-                    dynamicsPaint.textSize = (staffSpacing * 1.45f).coerceIn(18f, 26f)
-                    drawContext.canvas.nativeCanvas.drawText(dyn.label, x, dynamicsY, dynamicsPaint)
                 }
 
                 val beatTicks = if (mTimeSig.denominator == 8 && mTimeSig.numerator % 3 == 0) {
@@ -883,12 +993,6 @@ private fun GrandStaffSystemRow(
 
         drawTiesAndSlurs(systemCurves, noteRx, noteRy, staffSpacing, palette)
 
-        val sysStartTick = measureStartByNum[sysMeasures.first()] ?: 0L
-        val lastM = sysMeasures.last()
-        val sysEndTick = (measureStartByNum[lastM] ?: sysStartTick) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
-        drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, headerX + sysMeasures.size * measureWidth, dynamicsY, staffSpacing, palette, ::tickToSystemX)
-        drawPedalMarkings(score.pedalMarkings, sysStartTick, sysEndTick, headerX, rightMargin, pedalY, staffSpacing, hasBravura, palette, musicPaint, ::tickToSystemX)
-
         // Instant touch-down measure highlight (frame-1 feedback before finger-up)
         val pressedBar = pressedMeasure
         if (pressedBar != null) {
@@ -922,6 +1026,7 @@ private fun GrandStaffSystemRow(
                     style = Stroke(width = 2.2f),
                 )
             }
+        }
         }
     }
 }
