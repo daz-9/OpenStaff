@@ -52,6 +52,12 @@ jobs:
           name: openstaff-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Upload AndroidTest APK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: openstaff-debug-androidTest-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
       - name: Publish rolling Nightly pre-release (Debug APK)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
