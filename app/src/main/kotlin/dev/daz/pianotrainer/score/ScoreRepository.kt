@@ -32,14 +32,16 @@ class ScoreRepository(context: Context) {
     private val scoreCache = ConcurrentHashMap<String, Score>()
 
     fun listScores(): List<StoredScoreEntry> {
-        val sampleBase = SampleScoreFactory.buildOdeToJoy()
-        val sampleScore = sampleBase.copy(title = prefs.loadTitleOverride(SAMPLE_ID) ?: sampleBase.title)
-        scoreCache[SAMPLE_ID] = sampleScore
-        val sample = sampleScore.toEntry(
-            id = SAMPLE_ID,
-            fileName = "built-in",
-            isSample = true,
-        )
+        val samples = BUILTIN_SAMPLES.map { (sampleId, builder) ->
+            val base = builder()
+            val titled = base.copy(title = prefs.loadTitleOverride(sampleId) ?: base.title)
+            scoreCache[sampleId] = titled
+            titled.toEntry(
+                id = sampleId,
+                fileName = "built-in",
+                isSample = true,
+            )
+        }
         val supportedExts = setOf("mid", "midi", "musicxml", "xml", "mxl", "mscz", "mscx")
         val imported = scoresDir.listFiles { f -> f.extension.lowercase() in supportedExts }
             .orEmpty()
@@ -59,7 +61,7 @@ class ScoreRepository(context: Context) {
                     )
                 }.getOrNull()
             }
-        return listOf(sample) + imported
+        return samples + imported
     }
 
     fun importFromUri(uri: Uri): Result<StoredScoreEntry> = runCatching {
@@ -88,8 +90,9 @@ class ScoreRepository(context: Context) {
             val override = prefs.loadTitleOverride(id)
             return if (override != null && cached.title != override) cached.copy(title = override) else cached
         }
-        val base = if (id == SAMPLE_ID) {
-            SampleScoreFactory.buildOdeToJoy()
+        val builtInBuilder = BUILTIN_SAMPLES.firstOrNull { it.first == id }?.second
+        val base = if (builtInBuilder != null) {
+            builtInBuilder()
         } else {
             val file = File(scoresDir, id)
             val fallback = prettifyScoreTitle(file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension))
@@ -133,7 +136,7 @@ class ScoreRepository(context: Context) {
     }
 
     fun deleteScore(id: String) {
-        if (id == SAMPLE_ID) return
+        if (BUILTIN_SAMPLES.any { it.first == id }) return
         scoreCache.remove(id)
         File(scoresDir, id).delete()
     }
@@ -166,6 +169,16 @@ class ScoreRepository(context: Context) {
 
     companion object {
         const val SAMPLE_ID = "__sample_ode_to_joy__"
+        const val SAMPLE_MINUET_G_ID = "__sample_minuet_in_g__"
+        const val SAMPLE_PRELUDE_C_ID = "__sample_prelude_in_c__"
+        const val SAMPLE_FUR_ELISE_ID = "__sample_fur_elise__"
+
+        private val BUILTIN_SAMPLES: List<Pair<String, () -> Score>> = listOf(
+            SAMPLE_ID to SampleScoreFactory::buildOdeToJoy,
+            SAMPLE_MINUET_G_ID to SampleScoreFactory::buildMinuetInG,
+            SAMPLE_PRELUDE_C_ID to SampleScoreFactory::buildPreludeInC,
+            SAMPLE_FUR_ELISE_ID to SampleScoreFactory::buildFurElise,
+        )
 
         private val MAJOR_KEYS = arrayOf(
             "Cb", "Gb", "Db", "Ab", "Eb", "Bb", "F",
