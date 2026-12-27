@@ -25,7 +25,17 @@ data class PracticeSnapshot(
 class PracticeEngine(
     private val prepared: PreparedScore,
     handFilter: PracticeHandFilter = PracticeHandFilter.BOTH,
+    /**
+     * Maximum allowed onset spread (in ms) between notes in a simultaneous chord/dyad step.
+     * Prevents bypassing multi-note steps by holding one key and pressing the rest much later.
+     * Set to `0L` to disable the guard.
+     */
+    var chordWindowMs: Long = DEFAULT_CHORD_WINDOW_MS,
 ) {
+    companion object {
+        const val DEFAULT_CHORD_WINDOW_MS = 250L
+    }
+
     var handFilter: PracticeHandFilter = handFilter
         private set
 
@@ -37,6 +47,7 @@ class PracticeEngine(
     private var activeSteps: List<PracticeStep> = filterSteps()
     private var currentStepIndex: Int = 0
     private val pressedPitches = LinkedHashSet<Int>()
+    private val pressedAtMs = HashMap<Int, Long>()
     // Pitches held over from the step we just completed — never flagged as "wrong" until released.
     private val carryoverPitches = LinkedHashSet<Int>()
     private var isComplete: Boolean = activeSteps.isEmpty()
@@ -136,6 +147,7 @@ class PracticeEngine(
         currentStepIndex = 0
         isComplete = activeSteps.isEmpty()
         pressedPitches.clear()
+        pressedAtMs.clear()
         carryoverPitches.clear()
         completedRepeats.clear()
     }
@@ -167,15 +179,18 @@ class PracticeEngine(
         if (nextIdx >= 0) jumpToStep(nextIdx)
     }
 
-    fun onNoteOn(pitch: Int): PracticeSnapshot {
+    fun onNoteOn(pitch: Int, timestampMs: Long? = null): PracticeSnapshot {
         // Re-pressing a key clears any carryover exemption from the previous step.
         carryoverPitches.remove(pitch)
         pressedPitches.add(pitch)
+        if (timestampMs != null) {
+            pressedAtMs[pitch] = timestampMs
+        }
         if (!isComplete && activeSteps.isNotEmpty()) {
             val expected = activeSteps[currentStepIndex].pitches
             // Require the newly pressed pitch itself to be expected so a wrong key
             // can never accidentally advance a step whose expected note is still held.
-            if (pitch in expected && pressedPitches.containsAll(expected)) {
+            if (pitch in expected && pressedPitches.containsAll(expected) && isWithinChordWindow(expected, timestampMs)) {
                 // Keep currently held matched notes exempt from "wrong" feedback on the next step.
                 carryoverPitches.clear()
                 carryoverPitches.addAll(pressedPitches)
@@ -185,8 +200,21 @@ class PracticeEngine(
         return snapshot()
     }
 
+    private fun isWithinChordWindow(expected: Set<Int>, timestampMs: Long?): Boolean {
+        if (expected.size <= 1 || chordWindowMs <= 0L || timestampMs == null) return true
+        var minTs = Long.MAX_VALUE
+        var maxTs = Long.MIN_VALUE
+        for (p in expected) {
+            val ts = pressedAtMs[p] ?: return false
+            if (ts < minTs) minTs = ts
+            if (ts > maxTs) maxTs = ts
+        }
+        return (maxTs - minTs) <= chordWindowMs
+    }
+
     fun onNoteOff(pitch: Int): PracticeSnapshot {
         pressedPitches.remove(pitch)
+        pressedAtMs.remove(pitch)
         carryoverPitches.remove(pitch)
         return snapshot()
     }

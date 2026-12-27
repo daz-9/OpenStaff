@@ -37,7 +37,7 @@ class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
         val before = engine.snapshot()
         val after = when {
             isBelowCutoff -> before
-            event is MidiEvent.NoteOn -> engine.onNoteOn(event.note)
+            event is MidiEvent.NoteOn -> engine.onNoteOn(event.note, nowMs)
             event is MidiEvent.NoteOff -> engine.onNoteOff(event.note)
             else -> before
         }

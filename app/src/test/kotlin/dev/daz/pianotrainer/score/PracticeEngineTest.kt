@@ -264,4 +264,38 @@ class PracticeEngineTest {
         assertEquals(2, engine.snapshot().currentMeasure)
         assertEquals(setOf(62, 50), engine.snapshot().expectedPitches)
     }
+
+    @Test
+    fun chordWindow_blocksStaggeredNotesOutsideWindowAndAllowsRestrike() {
+        val engine = PracticeEngine(buildPreparedScore(), chordWindowMs = 250L)
+
+        // Hold C4 at t=0, wait 1000ms, then press E4 -> must NOT bypass chord step.
+        assertEquals(0, engine.onNoteOn(60, timestampMs = 0L).stepIndex)
+        val tooLate = engine.onNoteOn(64, timestampMs = 1_000L)
+        assertEquals(0, tooLate.stepIndex)
+        assertEquals(setOf(60, 64), tooLate.matchedPitches)
+
+        // Re-strike C4 within 250ms of E4 (still held at t=1000) -> advances cleanly.
+        engine.onNoteOff(60)
+        val restruck = engine.onNoteOn(60, timestampMs = 1_120L)
+        assertEquals(1, restruck.stepIndex)
+        assertEquals(setOf(48, 67), restruck.expectedPitches)
+    }
+
+    @Test
+    fun chordWindow_allowsNaturalHumanChordSpreadWithinWindow() {
+        val engine = PracticeEngine(buildPreparedScore(), chordWindowMs = 250L)
+
+        assertEquals(0, engine.onNoteOn(60, timestampMs = 100L).stepIndex)
+        val advanced = engine.onNoteOn(64, timestampMs = 185L)
+        assertEquals(1, advanced.stepIndex)
+    }
+
+    @Test
+    fun chordWindow_singleNoteStepIsNeverBlocked() {
+        val engine = PracticeEngine(buildPreparedScore(), chordWindowMs = 250L)
+        engine.jumpToStep(2) // Single note RH C5 (72)
+        val advanced = engine.onNoteOn(72, timestampMs = 5_000L)
+        assertEquals(3, advanced.stepIndex)
+    }
 }
