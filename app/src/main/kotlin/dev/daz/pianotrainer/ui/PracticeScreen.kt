@@ -90,6 +90,9 @@ fun PracticeScreen(
     minHitVelocity: Int = 1,
     durationTrackingEnabled: Boolean = true,
     showPedalInSimpleMode: Boolean = false,
+    twoFingerQuickSettingsEnabled: Boolean = true,
+    longPressQuickSettingsEnabled: Boolean = true,
+    longPressFingeringEnabled: Boolean = true,
     midiManager: MidiConnectionManager,
     onBackToLibrary: () -> Unit,
     onOpenMidiSheet: () -> Unit,
@@ -587,6 +590,9 @@ fun PracticeScreen(
                     pendingLoopRange = activeLoopRange ?: (startBar..startBar)
                     isSelectingLoop = true
                 },
+                twoFingerQuickSettingsEnabled = twoFingerQuickSettingsEnabled,
+                longPressQuickSettingsEnabled = longPressQuickSettingsEnabled,
+                longPressFingeringEnabled = longPressFingeringEnabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

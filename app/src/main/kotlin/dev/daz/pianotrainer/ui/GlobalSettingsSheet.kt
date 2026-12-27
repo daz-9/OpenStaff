@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -73,27 +74,12 @@ fun SettingsGearButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(20.dp)) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val outerR = size.minDimension * 0.44f
-            val innerR = size.minDimension * 0.28f
-            val holeR = size.minDimension * 0.14f
-            val stroke = size.minDimension * 0.12f
-
-            // 8 gear teeth
-            for (i in 0 until 8) {
-                val angle = i * (PI / 4.0)
-                val sx = cx + (innerR * cos(angle)).toFloat()
-                val sy = cy + (innerR * sin(angle)).toFloat()
-                val ex = cx + (outerR * cos(angle)).toFloat()
-                val ey = cy + (outerR * sin(angle)).toFloat()
-                drawLine(tint, Offset(sx, sy), Offset(ex, ey), strokeWidth = stroke * 1.15f, cap = StrokeCap.Round)
-            }
-            // Gear body ring + center hole
-            drawCircle(tint, radius = innerR, center = Offset(cx, cy), style = Stroke(width = stroke * 1.2f))
-            drawCircle(tint, radius = holeR, center = Offset(cx, cy), style = Stroke(width = stroke * 0.7f))
-        }
+        Icon(
+            imageVector = AppIcons.Settings,
+            contentDescription = null,
+            modifier = Modifier.size(22.dp),
+            tint = tint,
+        )
     }
 }
 
@@ -103,12 +89,18 @@ fun GlobalSettingsSheet(
     minHitVelocity: Int,
     durationTrackingEnabled: Boolean,
     showPedalInSimpleMode: Boolean = false,
+    twoFingerQuickSettingsEnabled: Boolean = true,
+    longPressQuickSettingsEnabled: Boolean = true,
+    longPressFingeringEnabled: Boolean = true,
     themeMode: ThemeMode,
     themePalette: ThemePalette,
     darkSheetMusic: Boolean,
     onMinHitVelocityChange: (Int) -> Unit,
     onDurationTrackingChange: (Boolean) -> Unit,
     onShowPedalInSimpleModeChange: (Boolean) -> Unit = {},
+    onTwoFingerQuickSettingsChange: (Boolean) -> Unit = {},
+    onLongPressQuickSettingsChange: (Boolean) -> Unit = {},
+    onLongPressFingeringChange: (Boolean) -> Unit = {},
     onThemeModeChange: (ThemeMode) -> Unit,
     onThemePaletteChange: (ThemePalette) -> Unit,
     onDarkSheetMusicChange: (Boolean) -> Unit,
@@ -312,6 +304,41 @@ fun GlobalSettingsSheet(
                         label = { Text("Dark Paper") },
                     )
                 }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Sheet Music Gestures
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Sheet Music Gestures",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                SettingSwitchRow(
+                    title = "Two-finger tap",
+                    subtitle = "Tap anywhere with two fingers to open Quick Settings.",
+                    checked = twoFingerQuickSettingsEnabled,
+                    onCheckedChange = onTwoFingerQuickSettingsChange,
+                )
+                SettingSwitchRow(
+                    title = "Long-press empty paper",
+                    subtitle = "Hold blank sheet space to open Quick Settings.",
+                    checked = longPressQuickSettingsEnabled,
+                    onCheckedChange = onLongPressQuickSettingsChange,
+                )
+                SettingSwitchRow(
+                    title = "Long-press note fingering",
+                    subtitle = "Hold a note to edit or clear its finger number (1–5).",
+                    checked = longPressFingeringEnabled,
+                    onCheckedChange = onLongPressFingeringChange,
+                )
+                Text(
+                    text = "Single-tap measure jump fires immediately (no sequential-tap wait).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }

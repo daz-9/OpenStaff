@@ -61,6 +61,27 @@ class ScorePrefsRepository(context: Context) {
         prefs.edit().putBoolean("global:show_pedal_in_simple_mode", enabled).apply()
     }
 
+    fun loadGestureTwoFingerQuickSettings(): Boolean =
+        prefs.getBoolean("global:gesture_two_finger_quick_settings", true)
+
+    fun saveGestureTwoFingerQuickSettings(enabled: Boolean) {
+        prefs.edit().putBoolean("global:gesture_two_finger_quick_settings", enabled).apply()
+    }
+
+    fun loadGestureLongPressQuickSettings(): Boolean =
+        prefs.getBoolean("global:gesture_long_press_quick_settings", true)
+
+    fun saveGestureLongPressQuickSettings(enabled: Boolean) {
+        prefs.edit().putBoolean("global:gesture_long_press_quick_settings", enabled).apply()
+    }
+
+    fun loadGestureLongPressFingering(): Boolean =
+        prefs.getBoolean("global:gesture_long_press_fingering", true)
+
+    fun saveGestureLongPressFingering(enabled: Boolean) {
+        prefs.edit().putBoolean("global:gesture_long_press_fingering", enabled).apply()
+    }
+
     fun loadPianoVoice(): String = prefs.getString("global:piano_voice", "PF_SALAMANDER") ?: "PF_SALAMANDER"
 
     fun savePianoVoice(voiceName: String) {

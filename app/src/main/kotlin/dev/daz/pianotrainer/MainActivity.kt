@@ -118,6 +118,9 @@ class MainActivity : ComponentActivity() {
             var minHitVelocity by remember { mutableStateOf(prefsRepository.loadMinHitVelocity()) }
             var durationTrackingEnabled by remember { mutableStateOf(prefsRepository.loadDurationTracking()) }
             var showPedalInSimpleMode by remember { mutableStateOf(prefsRepository.loadShowPedalInSimpleMode()) }
+            var twoFingerQuickSettings by remember { mutableStateOf(prefsRepository.loadGestureTwoFingerQuickSettings()) }
+            var longPressQuickSettings by remember { mutableStateOf(prefsRepository.loadGestureLongPressQuickSettings()) }
+            var longPressFingering by remember { mutableStateOf(prefsRepository.loadGestureLongPressFingering()) }
 
             LaunchedEffect(Unit) {
                 val loadedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
@@ -450,6 +453,9 @@ class MainActivity : ComponentActivity() {
                                     minHitVelocity = minHitVelocity,
                                     durationTrackingEnabled = durationTrackingEnabled,
                                     showPedalInSimpleMode = showPedalInSimpleMode,
+                                    twoFingerQuickSettingsEnabled = twoFingerQuickSettings,
+                                    longPressQuickSettingsEnabled = longPressQuickSettings,
+                                    longPressFingeringEnabled = longPressFingering,
                                     darkSheetMusic = darkSheetMusic,
                                     onToggleDarkSheetMusic = {
                                         val next = !darkSheetMusic
@@ -501,6 +507,9 @@ class MainActivity : ComponentActivity() {
                         minHitVelocity = minHitVelocity,
                         durationTrackingEnabled = durationTrackingEnabled,
                         showPedalInSimpleMode = showPedalInSimpleMode,
+                        twoFingerQuickSettingsEnabled = twoFingerQuickSettings,
+                        longPressQuickSettingsEnabled = longPressQuickSettings,
+                        longPressFingeringEnabled = longPressFingering,
                         themeMode = themeMode,
                         themePalette = themePalette,
                         darkSheetMusic = darkSheetMusic,
@@ -515,6 +524,18 @@ class MainActivity : ComponentActivity() {
                         onShowPedalInSimpleModeChange = { next ->
                             showPedalInSimpleMode = next
                             prefsRepository.saveShowPedalInSimpleMode(next)
+                        },
+                        onTwoFingerQuickSettingsChange = { next ->
+                            twoFingerQuickSettings = next
+                            prefsRepository.saveGestureTwoFingerQuickSettings(next)
+                        },
+                        onLongPressQuickSettingsChange = { next ->
+                            longPressQuickSettings = next
+                            prefsRepository.saveGestureLongPressQuickSettings(next)
+                        },
+                        onLongPressFingeringChange = { next ->
+                            longPressFingering = next
+                            prefsRepository.saveGestureLongPressFingering(next)
                         },
                         onThemeModeChange = { next ->
                             themeMode = next

@@ -76,6 +76,9 @@ fun SheetMusicView(
     onNoteLongPressed: ((NoteEvent) -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
     onTripleTap: ((Int?) -> Unit)? = null,
+    twoFingerQuickSettingsEnabled: Boolean = true,
+    longPressQuickSettingsEnabled: Boolean = true,
+    longPressFingeringEnabled: Boolean = true,
 ) {
     val palette = if (darkSheet) DarkSheetPalette else LightSheetPalette
     if (steps.isEmpty()) {
@@ -182,6 +185,8 @@ fun SheetMusicView(
 
     val sheetHaptic = LocalHapticFeedback.current
     val sheetOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val sheetTwoFingerEnabled by rememberUpdatedState(twoFingerQuickSettingsEnabled)
+    val sheetLongPressQuickEnabled by rememberUpdatedState(longPressQuickSettingsEnabled)
     val sheetSuppressSingleTapUntilMs = remember { longArrayOf(0L) }
 
     LazyColumn(
@@ -199,6 +204,11 @@ fun SheetMusicView(
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val pressedCount = event.changes.count { it.pressed }
+                        if (!sheetTwoFingerEnabled) {
+                            sawTwoFingers = false
+                            twoFingerFired = false
+                            continue
+                        }
                         if (pressedCount == 2 && !sawTwoFingers) {
                             sawTwoFingers = true
                             twoFingerFired = false
@@ -236,8 +246,10 @@ fun SheetMusicView(
                 // Fallback long-press on blank paper outside any system row (e.g., below the last staff).
                 detectTapGestures(
                     onLongPress = {
-                        sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        sheetOnDoubleTap?.invoke()
+                        if (sheetLongPressQuickEnabled) {
+                            sheetHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            sheetOnDoubleTap?.invoke()
+                        }
                     },
                 )
             }
@@ -275,6 +287,8 @@ fun SheetMusicView(
                 onNoteLongPressed = onNoteLongPressed,
                 onDoubleTap = onDoubleTap,
                 onTripleTap = onTripleTap,
+                longPressQuickSettingsEnabled = longPressQuickSettingsEnabled,
+                longPressFingeringEnabled = longPressFingeringEnabled,
                 labelPaint = labelPaint,
                 timeSigPaint = timeSigPaint,
                 musicPaint = musicPaint,
@@ -345,6 +359,8 @@ private fun GrandStaffSystemRow(
     onNoteLongPressed: ((NoteEvent) -> Unit)?,
     onDoubleTap: (() -> Unit)?,
     onTripleTap: ((Int?) -> Unit)?,
+    longPressQuickSettingsEnabled: Boolean = true,
+    longPressFingeringEnabled: Boolean = true,
     labelPaint: Paint,
     timeSigPaint: Paint,
     musicPaint: Paint,
@@ -376,6 +392,8 @@ private fun GrandStaffSystemRow(
     val currentOnMeasureTapped by rememberUpdatedState(onMeasureTapped)
     val currentOnNoteLongPressed by rememberUpdatedState(onNoteLongPressed)
     val currentOnDoubleTap by rememberUpdatedState(onDoubleTap)
+    val currentLongPressQuickEnabled by rememberUpdatedState(longPressQuickSettingsEnabled)
+    val currentLongPressFingeringEnabled by rememberUpdatedState(longPressFingeringEnabled)
 
     Canvas(
         modifier = Modifier
@@ -438,14 +456,17 @@ private fun GrandStaffSystemRow(
                         if (hit != null) currentOnMeasureTapped?.invoke(hit.first)
                     },
                     onLongPress = { offset ->
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         val nearest = noteHitTargets
                             .minByOrNull { (it.center - offset).getDistance() }
                             ?.takeIf { (it.center - offset).getDistance() <= it.radius }
                         if (nearest != null) {
-                            currentOnNoteLongPressed?.invoke(nearest.noteEvent)
-                        } else {
+                            if (currentLongPressFingeringEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                currentOnNoteLongPressed?.invoke(nearest.noteEvent)
+                            }
+                        } else if (currentLongPressQuickEnabled) {
                             // Long-pressing empty sheet space opens Quick Settings (matches desktop right-click).
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             currentOnDoubleTap?.invoke()
                         }
                     },
