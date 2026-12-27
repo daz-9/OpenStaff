@@ -213,10 +213,19 @@ fun PracticeScreen(
     }
 
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val measuresPerSystem = when {
+    val baseMeasuresPerSystem = when {
         screenWidthDp >= 900 -> 4
         screenWidthDp >= 600 -> 3
         else -> 2
+    }
+    // Wide bars (e.g. 12/8, 9/8, 6/4 = 4.5–6 quarter-beats/bar) get fewer bars per system
+    // so dense compound rhythms breathe like printed editions instead of cramming 48 eighth-notes per line.
+    val quarterBeatsPerBar = score.initialTimeSignature.numerator *
+        (4.0 / score.initialTimeSignature.denominator.coerceAtLeast(1))
+    val measuresPerSystem = if (quarterBeatsPerBar >= 4.5) {
+        (baseMeasuresPerSystem - 1).coerceAtLeast(2)
+    } else {
+        baseMeasuresPerSystem
     }
     val prepared = remember(scoreId, trackAssignments, splitPoint) {
         NotationMapper.prepare(score, handAssignments = trackAssignments, splitPoint = splitPoint)
