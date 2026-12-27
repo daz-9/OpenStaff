@@ -429,10 +429,6 @@ private fun GrandStaffSystemRow(
         for (mNum in sysMeasures) {
             val measureSteps = stepsByMeasure[mNum].orEmpty()
             if (measureSteps.isEmpty()) continue
-            val firstGraceCount = graceNotesByTick[measureSteps.first().startTick]?.size ?: 0
-            if (firstGraceCount > 0) {
-                noteAreaStart += firstGraceCount * (staffSpacing * 1.15f) + staffSpacing * 0.4f
-            }
             val mStartTick = measureStartByNum[mNum] ?: 0L
             val mTimeSig = prepared.score.timeSignatures.lastOrNull { it.tick <= mStartTick }
                 ?: prepared.score.initialTimeSignature
