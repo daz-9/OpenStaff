@@ -258,6 +258,11 @@ internal fun FolderCard(
     }
 }
 
+private val ScoreCardDefaultShape = RoundedCornerShape(24.dp)
+private val ScoreCardPressedShape = RoundedCornerShape(18.dp)
+private val MetaChipShape = RoundedCornerShape(10.dp)
+private val SamplePillShape = RoundedCornerShape(50)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScoreCard(
@@ -279,12 +284,7 @@ internal fun ScoreCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "scoreCardScale",
     )
-    val cardCorner by animateDpAsState(
-        targetValue = if (isPressed || isDragging) 18.dp else 24.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "scoreCardCorner",
-    )
-    val shape = RoundedCornerShape(cardCorner)
+    val shape = if (isPressed || isDragging) ScoreCardPressedShape else ScoreCardDefaultShape
 
     Column(
         modifier = dragModifier
@@ -332,34 +332,36 @@ internal fun ScoreCard(
 
             Box {
                 OverflowButton(label = entry.title, onClick = { menuExpanded = true })
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Move to folder…") },
-                        onClick = {
-                            menuExpanded = false
-                            onMoveToFolder()
-                        },
-                    )
-                    if (canMoveToParent) {
+                if (menuExpanded) {
+                    DropdownMenu(
+                        expanded = true,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
                         DropdownMenuItem(
-                            text = { Text("Move out to parent") },
+                            text = { Text("Move to folder…") },
                             onClick = {
                                 menuExpanded = false
-                                onMoveToParent()
+                                onMoveToFolder()
                             },
                         )
-                    }
-                    if (!entry.isSample) {
-                        DropdownMenuItem(
-                            text = { Text("Remove", color = MaterialTheme.colorScheme.error) },
-                            onClick = {
-                                menuExpanded = false
-                                onDelete()
-                            },
-                        )
+                        if (canMoveToParent) {
+                            DropdownMenuItem(
+                                text = { Text("Move out to parent") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onMoveToParent()
+                                },
+                            )
+                        }
+                        if (!entry.isSample) {
+                            DropdownMenuItem(
+                                text = { Text("Remove", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onDelete()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -382,7 +384,7 @@ internal fun ScoreCard(
             if (entry.isSample) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
+                        .clip(SamplePillShape)
                         .background(MaterialTheme.colorScheme.primaryContainer)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
@@ -451,7 +453,7 @@ internal fun FolderGlyph(modifier: Modifier = Modifier) {
 internal fun MetaChip(text: String) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(MetaChipShape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {

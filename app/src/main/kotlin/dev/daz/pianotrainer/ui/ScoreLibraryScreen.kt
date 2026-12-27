@@ -72,6 +72,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -541,7 +542,7 @@ fun ScoreLibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(childFolders, key = { "folder:${it.id}" }) { folder ->
+                        items(childFolders, key = { "folder:${it.id}" }, contentType = { "folder" }) { folder ->
                             FolderCard(
                                 folder = folder,
                                 subfolderCount = FolderTree.directSubfolderCount(folderState, folder.id),
@@ -555,15 +556,29 @@ fun ScoreLibraryScreen(
                                 modifier = Modifier.animateItem(),
                             )
                         }
-                        items(scoresHere, key = { "score:${it.id}" }) { entry ->
-                            var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
-                            var cardPivot by remember { mutableStateOf(TransformOrigin.Center) }
+                        items(scoresHere, key = { "score:${it.id}" }, contentType = { "score" }) { entry ->
+                            // Store LayoutCoordinates in a non-state ref so scrolling never allocates or triggers state writes.
+                            val coordsRef = remember { arrayOfNulls<LayoutCoordinates>(1) }
                             ScoreCard(
                                 entry = entry,
                                 canMoveToParent = currentFolderId != null,
                                 isDragging = draggingScore?.id == entry.id,
                                 onOpen = {
-                                    onScoreOpenOrigin(cardPivot)
+                                    val coords = coordsRef[0]
+                                    val pivot = if (coords != null && coords.isAttached) {
+                                        val pos = coords.positionInRoot()
+                                        val rootSize = coords.findRootCoordinates().size
+                                        if (rootSize.width > 0 && rootSize.height > 0) {
+                                            val cx = (pos.x + coords.size.width / 2f) / rootSize.width.toFloat()
+                                            val cy = (pos.y + coords.size.height / 2f) / rootSize.height.toFloat()
+                                            TransformOrigin(cx.coerceIn(0.05f, 0.95f), cy.coerceIn(0.05f, 0.95f))
+                                        } else {
+                                            TransformOrigin.Center
+                                        }
+                                    } else {
+                                        TransformOrigin.Center
+                                    }
+                                    onScoreOpenOrigin(pivot)
                                     onOpenScore(entry)
                                 },
                                 onMoveToFolder = { movingTarget = MoveTarget.ScoreItem(entry) },
@@ -572,27 +587,22 @@ fun ScoreLibraryScreen(
                                 dragModifier = Modifier
                                     .animateItem()
                                     .onGloballyPositioned { coords ->
-                                        val pos = coords.positionInRoot()
-                                        cardRootOrigin = pos
-                                        val rootSize = coords.findRootCoordinates().size
-                                        if (rootSize.width > 0 && rootSize.height > 0) {
-                                            val cx = (pos.x + coords.size.width / 2f) / rootSize.width.toFloat()
-                                            val cy = (pos.y + coords.size.height / 2f) / rootSize.height.toFloat()
-                                            cardPivot = TransformOrigin(cx.coerceIn(0.05f, 0.95f), cy.coerceIn(0.05f, 0.95f))
-                                        }
+                                        coordsRef[0] = coords
                                     }
                                     .pointerInput(entry.id, childFolders) {
                                         if (childFolders.isEmpty()) return@pointerInput
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = { startOffset ->
+                                                val origin = coordsRef[0]?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 draggingScore = entry
-                                                dragPointerRoot = cardRootOrigin + startOffset
+                                                dragPointerRoot = origin + startOffset
                                                 hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
                                             },
                                             onDrag = { change, _ ->
+                                                val origin = coordsRef[0]?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
                                                 change.consume()
-                                                dragPointerRoot = cardRootOrigin + change.position
+                                                dragPointerRoot = origin + change.position
                                                 hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
                                             },
                                             onDragEnd = {
