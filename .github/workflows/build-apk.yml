@@ -45,8 +45,8 @@ jobs:
             keytool -list -v -keystore "$KS_PATH" -storepass android | grep -E "Alias name|SHA256:"
           fi
 
-      - name: Run unit tests & build Debug APK
-        run: gradle :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Run unit tests & build Debug + AndroidTest APKs
+        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v7
