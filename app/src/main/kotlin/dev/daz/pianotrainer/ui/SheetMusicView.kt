@@ -106,10 +106,14 @@ fun SheetMusicView(
             steps.map { it.measureNumber }.distinct()
         }
     }
-    val systems = remember(measureNumbers, measuresPerSystem) {
-        measureNumbers.chunked(measuresPerSystem.coerceAtLeast(1))
-    }
     val stepsByMeasure = remember(steps) { steps.groupBy { it.measureNumber } }
+    val systems = remember(measureNumbers, stepsByMeasure, measuresPerSystem) {
+        packMeasuresIntoSystems(
+            measureNumbers = measureNumbers,
+            stepsByMeasure = stepsByMeasure,
+            maxMeasuresPerSystem = measuresPerSystem.coerceAtLeast(1),
+        )
+    }
     val stepPositionByTick = remember(steps) {
         steps.withIndex().associate { (idx, s) -> s.startTick to idx }
     }
@@ -286,6 +290,7 @@ fun SheetMusicView(
             GrandStaffSystemRow(
                 prepared = prepared,
                 sysIdx = sysIdx,
+                isLastSystem = sysIdx == systems.lastIndex,
                 sysMeasures = sysMeasures,
                 lastMeasureNumber = measureNumbers.last(),
                 measuresPerSystem = measuresPerSystem,
@@ -368,6 +373,7 @@ internal fun computeSheetScrollTarget(
 private fun GrandStaffSystemRow(
     prepared: PreparedScore,
     sysIdx: Int,
+    isLastSystem: Boolean,
     sysMeasures: List<Int>,
     lastMeasureNumber: Int,
     measuresPerSystem: Int,
@@ -511,6 +517,7 @@ private fun GrandStaffSystemRow(
                 sysMeasures = sysMeasures,
                 stepsByMeasure = stepsByMeasure,
                 measuresPerSystem = measuresPerSystem,
+                isLastSystem = isLastSystem,
                 headerX = headerX,
                 contentWidth = contentWidth,
             )
@@ -629,18 +636,15 @@ private fun GrandStaffSystemRow(
                 val bassShift = octavaByMeasure[mNum to StaffClef.BASS] ?: 0
                 drawOctavaBrackets(trebleShift, bassShift, noteAreaStart, mEndX, trebleTopY, bassTopY, staffSpacing, staffHeight, palette, labelPaint)
 
-                val stepXs = FloatArray(measureSteps.size) { i -> tickToMeasureX(measureSteps[i].startTick) }
-                if (stepXs.size > 1) {
-                    val minGap = minOf(staffSpacing * 2.0f, usableW / stepXs.size.toFloat())
-                    for (i in 1 until stepXs.size) {
-                        if (stepXs[i] - stepXs[i - 1] < minGap) stepXs[i] = stepXs[i - 1] + minGap
-                    }
-                    val maxAllowed = noteAreaStart + leftPad + usableW
-                    if (stepXs.last() > maxAllowed) {
-                        val overflow = stepXs.last() - maxAllowed
-                        for (i in stepXs.indices) stepXs[i] = (stepXs[i] - overflow).coerceAtLeast(noteAreaStart + leftPad)
-                    }
-                }
+                val stepXs = computeMeasureStepXs(
+                    measureSteps = measureSteps,
+                    mStartTick = mStartTick,
+                    mLengthTicks = mLengthTicks,
+                    noteAreaStart = noteAreaStart,
+                    leftPad = leftPad,
+                    usableW = usableW,
+                    staffSpacing = staffSpacing,
+                )
                 val drawnDynamics = HashSet<Long>()
                 for (localIdx in measureSteps.indices) {
                     val step = measureSteps[localIdx]
@@ -783,6 +787,7 @@ private fun GrandStaffSystemRow(
             sysMeasures = sysMeasures,
             stepsByMeasure = stepsByMeasure,
             measuresPerSystem = measuresPerSystem,
+            isLastSystem = isLastSystem,
             headerX = headerX,
             contentWidth = contentWidth,
         )
@@ -852,22 +857,15 @@ private fun GrandStaffSystemRow(
                 return noteAreaStart + leftPad + frac * usableW
             }
 
-            val stepXs = FloatArray(measureSteps.size) { i -> tickToMeasureX(measureSteps[i].startTick) }
-            if (stepXs.size > 1) {
-                val minGap = minOf(staffSpacing * 2.0f, usableW / stepXs.size.toFloat())
-                for (i in 1 until stepXs.size) {
-                    if (stepXs[i] - stepXs[i - 1] < minGap) {
-                        stepXs[i] = stepXs[i - 1] + minGap
-                    }
-                }
-                val maxAllowed = noteAreaStart + leftPad + usableW
-                if (stepXs.last() > maxAllowed) {
-                    val overflow = stepXs.last() - maxAllowed
-                    for (i in stepXs.indices) {
-                        stepXs[i] = (stepXs[i] - overflow).coerceAtLeast(noteAreaStart + leftPad)
-                    }
-                }
-            }
+            val stepXs = computeMeasureStepXs(
+                measureSteps = measureSteps,
+                mStartTick = mStartTick,
+                mLengthTicks = mLengthTicks,
+                noteAreaStart = noteAreaStart,
+                leftPad = leftPad,
+                usableW = usableW,
+                staffSpacing = staffSpacing,
+            )
 
             val beamAnchors = mutableListOf<StemAnchor>()
             val trebleShift = octavaByMeasure[mNum to StaffClef.TREBLE] ?: 0
@@ -916,6 +914,26 @@ private fun GrandStaffSystemRow(
                     drawGraceNotes(graceNotesHere, x, trebleShift, bassShift, staffSpacing, noteRx, noteRy, stemHeight, palette, ::yForDiatonic)
                 }
 
+                // Stagger accidentals within a chord when two notes are within 4 diatonic steps vertically.
+                val accidentalColByNote = HashMap<Pair<StaffClef, Int>, Int>()
+                for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
+                    val shift = if (clef == StaffClef.TREBLE) trebleShift else bassShift
+                    val accDiatonics = step.notes
+                        .filter { it.clef == clef && it.spelled.showAccidental }
+                        .map { it.spelled.diatonicIndex + shift }
+                        .distinct()
+                        .sortedDescending()
+                    val placed = mutableListOf<Pair<Int, Int>>() // (diatonic, col)
+                    for (d in accDiatonics) {
+                        var col = 0
+                        while (placed.any { (pd, pc) -> pc == col && kotlin.math.abs(pd - d) <= 4 }) {
+                            col++
+                        }
+                        placed.add(d to col)
+                        accidentalColByNote[clef to d] = col
+                    }
+                }
+
                 for (note in step.notes) {
                     val shift = if (note.clef == StaffClef.TREBLE) trebleShift else bassShift
                     val drawDiatonic = note.spelled.diatonicIndex + shift
@@ -945,7 +963,9 @@ private fun GrandStaffSystemRow(
                             else -> naturalGlyph
                         }
                         val ayOff = if (hasBravura) 0f else staffSpacing * 0.5f
-                        drawContext.canvas.nativeCanvas.drawText(sym, minOf(x, noteX) - noteRx * 1.95f, y + ayOff, accidentalPaint)
+                        val accCol = accidentalColByNote[note.clef to drawDiatonic] ?: 0
+                        val accX = minOf(x, noteX) - noteRx * 1.95f - accCol * (staffSpacing * 0.95f)
+                        drawContext.canvas.nativeCanvas.drawText(sym, accX, y + ayOff, accidentalPaint)
                     }
 
                     drawNotehead(Offset(noteX, y), if (shape.isHollow) noteRx * 1.08f else noteRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
@@ -1067,13 +1087,91 @@ private fun GrandStaffSystemRow(
 }
 
 /**
- * Distributes horizontal width across measures in a system proportionally to note density
- * (`sqrt(stepCount)`), clamped so sparse bars stay readable while dense 16th-note runs get room.
+ * Greedily packs measures into systems bounded by both [maxMeasuresPerSystem] and a visual density
+ * budget (steps + accidental-bearing steps), so dense chromatic/cadenza bars automatically break
+ * onto 2-bar or 1-bar systems with room for every accidental.
+ */
+internal fun packMeasuresIntoSystems(
+    measureNumbers: List<Int>,
+    stepsByMeasure: Map<Int, List<PracticeStep>>,
+    maxMeasuresPerSystem: Int,
+): List<List<Int>> {
+    if (measureNumbers.isEmpty()) return emptyList()
+    val maxCost = maxMeasuresPerSystem * 13
+    val result = mutableListOf<List<Int>>()
+    var current = mutableListOf<Int>()
+    var currentCost = 0
+
+    for (mNum in measureNumbers) {
+        val steps = stepsByMeasure[mNum].orEmpty()
+        val accSteps = steps.count { s -> s.notes.any { it.spelled.showAccidental } }
+        val cost = maxOf(4, steps.size + accSteps)
+        if (current.isNotEmpty() && (current.size >= maxMeasuresPerSystem || currentCost + cost > maxCost)) {
+            result.add(current)
+            current = mutableListOf()
+            currentCost = 0
+        }
+        current.add(mNum)
+        currentCost += cost
+    }
+    if (current.isNotEmpty()) result.add(current)
+    return result
+}
+
+/**
+ * Computes horizontal X positions for steps inside a measure, reserving extra left clearance before
+ * steps carrying accidentals so sharp/flat/natural signs never collide with the previous notehead.
+ */
+internal fun computeMeasureStepXs(
+    measureSteps: List<PracticeStep>,
+    mStartTick: Long,
+    mLengthTicks: Long,
+    noteAreaStart: Float,
+    leftPad: Float,
+    usableW: Float,
+    staffSpacing: Float,
+): FloatArray {
+    val n = measureSteps.size
+    val xs = FloatArray(n) { i ->
+        val frac = ((measureSteps[i].startTick - mStartTick).toDouble() / mLengthTicks.toDouble())
+            .toFloat().coerceIn(0f, 1f)
+        noteAreaStart + leftPad + frac * usableW
+    }
+    if (n <= 1) return xs
+
+    val baseMinGap = minOf(staffSpacing * 2.0f, usableW / n.toFloat())
+    val accExtraGap = staffSpacing * 0.9f
+    for (i in 1 until n) {
+        val hasAcc = measureSteps[i].notes.any { it.spelled.showAccidental }
+        val neededGap = if (hasAcc) baseMinGap + accExtraGap else baseMinGap
+        if (xs[i] - xs[i - 1] < neededGap) {
+            xs[i] = xs[i - 1] + neededGap
+        }
+    }
+    val maxAllowed = noteAreaStart + leftPad + usableW
+    if (xs.last() > maxAllowed) {
+        // Compress proportionally into [leftEdge, maxAllowed] instead of hard-clamping at leftEdge,
+        // preserving relative accidental clearance across the entire measure.
+        val leftEdge = noteAreaStart + leftPad
+        val span = (xs.last() - xs.first()).coerceAtLeast(1f)
+        val scale = (usableW / span).coerceAtMost(1f)
+        val origin = xs.first()
+        for (i in xs.indices) {
+            xs[i] = leftEdge + (xs[i] - origin) * scale
+        }
+    }
+    return xs
+}
+
+/**
+ * Distributes horizontal width across measures in a system proportionally to note & accidental
+ * density (`sqrt(cost)`), clamped so sparse bars stay readable while dense runs get room.
  */
 internal fun computeProportionalMeasureLayout(
     sysMeasures: List<Int>,
     stepsByMeasure: Map<Int, List<PracticeStep>>,
     measuresPerSystem: Int,
+    isLastSystem: Boolean = false,
     headerX: Float,
     contentWidth: Float,
 ): Pair<FloatArray, FloatArray> {
@@ -1081,16 +1179,17 @@ internal fun computeProportionalMeasureLayout(
     if (count == 0) return FloatArray(0) to FloatArray(0)
 
     val rawWeights = FloatArray(count) { i ->
-        val steps = stepsByMeasure[sysMeasures[i]]?.size ?: 0
-        kotlin.math.sqrt(maxOf(4, steps).toDouble()).toFloat()
+        val steps = stepsByMeasure[sysMeasures[i]].orEmpty()
+        val accSteps = steps.count { s -> s.notes.any { it.spelled.showAccidental } }
+        kotlin.math.sqrt(maxOf(4, steps.size + accSteps).toDouble()).toFloat()
     }
     val avgWeight = (rawWeights.sum() / count.toFloat()).coerceAtLeast(1f)
     val clamped = FloatArray(count) { i ->
-        rawWeights[i].coerceIn(avgWeight * 0.62f, avgWeight * 1.85f)
+        rawWeights[i].coerceIn(avgWeight * 0.62f, avgWeight * 1.95f)
     }
     val totalWeight = clamped.sum().coerceAtLeast(1f)
-    // Partial final systems occupy a proportional fraction of contentWidth instead of stretching 1 bar full-width.
-    val targetSpan = if (count < measuresPerSystem) {
+    // Only shrink a partial FINAL system; dense mid-piece 1–2 bar systems intentionally use 100% width!
+    val targetSpan = if (isLastSystem && count < measuresPerSystem) {
         contentWidth * (count.toFloat() / measuresPerSystem.coerceAtLeast(1).toFloat())
     } else {
         contentWidth
