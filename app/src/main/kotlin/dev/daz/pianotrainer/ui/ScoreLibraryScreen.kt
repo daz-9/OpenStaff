@@ -184,6 +184,14 @@ fun ScoreLibraryScreen(
         val base = FolderTree.childFolders(folderState, currentFolderId)
         if (normalizedQuery.isEmpty()) base else base.filter { normalizedQuery in it.name.lowercase() }
     }
+    val folderCountsById = remember(folderState, childFolders, existingScoreIds) {
+        childFolders.associate { folder ->
+            folder.id to (
+                FolderTree.directSubfolderCount(folderState, folder.id) to
+                    FolderTree.directScoreCount(folderState, folder.id, existingScoreIds)
+                )
+        }
+    }
 
     val scoresHere = remember(scores, folderState, currentFolderId, filterImportedOnly, normalizedQuery, sortOption) {
         val filtered = scores.filter { entry ->
@@ -544,10 +552,11 @@ fun ScoreLibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(childFolders, key = { "folder:${it.id}" }, contentType = { "folder" }) { folder ->
+                            val counts = folderCountsById[folder.id]
                             FolderCard(
                                 folder = folder,
-                                subfolderCount = FolderTree.directSubfolderCount(folderState, folder.id),
-                                scoreCount = FolderTree.directScoreCount(folderState, folder.id, existingScoreIds),
+                                subfolderCount = counts?.first ?: 0,
+                                scoreCount = counts?.second ?: 0,
                                 isDropTarget = hoveredFolderId == folder.id,
                                 onCoordsChanged = { coords -> folderCoords[folder.id] = coords },
                                 onOpen = { onNavigateFolder(folder.id) },

@@ -124,18 +124,6 @@ internal fun FolderCard(
     modifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = when {
-            isDropTarget -> 1.03f
-            isPressed -> 0.985f
-            else -> 1f
-        },
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "folderCardScale",
-    )
     val subtitle = remember(scoreCount, subfolderCount) {
         val parts = buildList {
             if (scoreCount > 0) add(if (scoreCount == 1) "1 score" else "$scoreCount scores")
@@ -143,15 +131,17 @@ internal fun FolderCard(
         }
         if (parts.isEmpty()) "Empty" else parts.joinToString(" · ")
     }
-    val shape = if (isPressed || isDropTarget) ScoreCardPressedShape else ScoreCardDefaultShape
+    val shape = if (isDropTarget) ScoreCardPressedShape else ScoreCardDefaultShape
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .height(148.dp)
             .graphicsLayer {
-                scaleX = cardScale
-                scaleY = cardScale
+                if (isDropTarget) {
+                    scaleX = 1.03f
+                    scaleY = 1.03f
+                }
             }
             .onGloballyPositioned { coords -> onCoordsChanged(coords) }
             .clip(shape)
@@ -160,20 +150,12 @@ internal fun FolderCard(
                 else MaterialTheme.colorScheme.surfaceContainerHigh,
             )
             .then(
-                when {
-                    isDropTarget -> Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, shape)
-                    isHovered -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), shape)
-                    else -> Modifier
-                },
+                if (isDropTarget) Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, shape)
+                else Modifier,
             )
-            .hoverable(interactionSource)
             .pointerHoverIcon(PointerIcon.Hand)
             .onSecondaryClick(folder.id) { menuExpanded = true }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onOpen,
-            )
+            .clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -275,15 +257,7 @@ internal fun ScoreCard(
     dragModifier: Modifier = Modifier,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val cardScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.985f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "scoreCardScale",
-    )
-    val shape = if (isPressed || isDragging) ScoreCardPressedShape else ScoreCardDefaultShape
+    val shape = if (isDragging) ScoreCardPressedShape else ScoreCardDefaultShape
 
     Column(
         modifier = dragModifier
@@ -291,26 +265,12 @@ internal fun ScoreCard(
             .height(148.dp)
             .graphicsLayer {
                 alpha = if (isDragging) 0.45f else 1f
-                scaleX = cardScale
-                scaleY = cardScale
             }
             .clip(shape)
-            .background(
-                if (isHovered) MaterialTheme.colorScheme.surfaceContainer
-                else MaterialTheme.colorScheme.surfaceContainerLow,
-            )
-            .then(
-                if (isHovered) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), shape)
-                else Modifier,
-            )
-            .hoverable(interactionSource)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
             .pointerHoverIcon(PointerIcon.Hand)
             .onSecondaryClick(entry.id) { menuExpanded = true }
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onOpen,
-            )
+            .clickable(onClick = onOpen)
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
