@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,7 +99,7 @@ private sealed interface MoveTarget {
  * Material 3 Expressive (M3E) landscape score library menu with nested folders.
  * Card components and status pills live in [ScoreLibraryCards.kt].
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ScoreLibraryScreen(
     midiManager: MidiConnectionManager,
@@ -238,9 +240,15 @@ fun ScoreLibraryScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = "Import .mid, MusicXML (.musicxml / .mxl), or MuseScore (.mscz / .mscx) into ${currentFolder?.name ?: "Library"}.",
+                            text = if (isCompactHeader) {
+                                "Import MIDI, MusicXML, or MuseScore files."
+                            } else {
+                                "Import .mid, MusicXML (.musicxml / .mxl), or MuseScore (.mscz / .mscx) into ${currentFolder?.name ?: "Library"}."
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -303,10 +311,10 @@ fun ScoreLibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         headerTitle(Modifier.fillMaxWidth())
-                        Row(
+                        FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             headerActions()
                         }
@@ -328,44 +336,44 @@ fun ScoreLibraryScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            val filterOrCrumbs: @Composable () -> Unit = {
                 if (breadcrumbs.isNotEmpty()) {
-                    OutlinedButton(
-                        onClick = { onNavigateFolder(currentFolder?.parentId) },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.ArrowUpward,
-                            contentDescription = "Up to parent folder",
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Up")
-                    }
-                    LazyRow(
+                    Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f, fill = false),
                     ) {
-                        item(key = "__crumb_root__") {
-                            BreadcrumbChip(
-                                label = "Library",
-                                isCurrent = false,
-                                onClick = { onNavigateFolder(null) },
+                        OutlinedButton(
+                            onClick = { onNavigateFolder(currentFolder?.parentId) },
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ArrowUpward,
+                                contentDescription = "Up to parent folder",
+                                modifier = Modifier.size(16.dp),
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Up")
                         }
-                        itemsIndexed(breadcrumbs, key = { _, f -> f.id }) { idx, folder ->
-                            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            BreadcrumbChip(
-                                label = folder.name,
-                                isCurrent = idx == breadcrumbs.lastIndex,
-                                onClick = { onNavigateFolder(folder.id) },
-                            )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            item(key = "__crumb_root__") {
+                                BreadcrumbChip(
+                                    label = "Library",
+                                    isCurrent = false,
+                                    onClick = { onNavigateFolder(null) },
+                                )
+                            }
+                            itemsIndexed(breadcrumbs, key = { _, f -> f.id }) { idx, folder ->
+                                Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                BreadcrumbChip(
+                                    label = folder.name,
+                                    isCurrent = idx == breadcrumbs.lastIndex,
+                                    onClick = { onNavigateFolder(folder.id) },
+                                )
+                            }
                         }
                     }
                 } else {
@@ -384,9 +392,9 @@ fun ScoreLibraryScreen(
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.weight(1f))
-
+            val sortDropdown: @Composable () -> Unit = {
                 Box {
                     FilterChip(
                         selected = sortOption != ScoreSortOption.RECENT,
@@ -434,15 +442,53 @@ fun ScoreLibraryScreen(
                         }
                     }
                 }
+            }
 
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search scores…") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.size(width = 240.dp, height = 52.dp),
-                )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                if (maxWidth < 860.dp) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(modifier = Modifier.weight(1f, fill = false)) {
+                                filterOrCrumbs()
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            sortDropdown()
+                        }
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search scores…") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        filterOrCrumbs()
+                        Spacer(modifier = Modifier.weight(1f))
+                        sortDropdown()
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = { Text("Search scores…") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.size(width = 240.dp, height = 52.dp),
+                        )
+                    }
+                }
             }
 
             val pullRefreshState = rememberPullToRefreshState()

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -469,6 +470,7 @@ fun MidiStatusPill(
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
+            .widthIn(max = 220.dp)
             .clip(RoundedCornerShape(50))
             .background(
                 if (connectedName != null) colors.tertiaryContainer
@@ -504,6 +506,8 @@ fun MidiStatusPill(
             text = connectedName ?: "Connect MIDI",
             style = MaterialTheme.typography.labelLarge,
             color = if (connectedName != null) colors.onTertiaryContainer else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

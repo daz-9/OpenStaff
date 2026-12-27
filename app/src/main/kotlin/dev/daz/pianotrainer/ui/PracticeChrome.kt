@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.audio.PianoVoice
 import dev.daz.pianotrainer.midi.MidiConstants
@@ -68,6 +71,7 @@ import dev.daz.pianotrainer.score.PracticeHandFilter
 import dev.daz.pianotrainer.score.PracticeSnapshot
 import dev.daz.pianotrainer.score.RhythmSummary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PracticeTopBar(
     scoreTitle: String,
@@ -130,6 +134,8 @@ internal fun PracticeTopBar(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         Icon(
                             imageVector = AppIcons.Edit,
@@ -321,10 +327,10 @@ internal fun PracticeTopBar(
                         )
                     }
                 }
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     transportControls()
                 }
@@ -352,7 +358,7 @@ internal fun PracticeTopBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun PracticeTempoBar(
     isTempoPlaying: Boolean,
@@ -511,9 +517,10 @@ internal fun PracticeTempoBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         tempoButtons()
                     }
@@ -565,6 +572,7 @@ internal fun PracticeTempoBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PracticeBottomReadout(
     snapshot: PracticeSnapshot,
@@ -589,7 +597,11 @@ internal fun PracticeBottomReadout(
             "   ·   Wrong: " + snapshot.wrongPitches.sorted().joinToString(" ") { MidiConstants.noteName(it) }
         }
         val heldLabel = if (activePitches.size >= 2) ChordDetector.detect(activePitches) else null
-        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Text(
                 text = expectedText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -598,7 +610,7 @@ internal fun PracticeBottomReadout(
             )
             if (wrongText.isNotEmpty()) {
                 Text(
-                    text = wrongText,
+                    text = wrongText.trimStart(' ', '·'),
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.error,
@@ -606,7 +618,7 @@ internal fun PracticeBottomReadout(
             }
             if (heldLabel != null) {
                 Text(
-                    text = "   ·   Held: $heldLabel",
+                    text = "Held: $heldLabel",
                     style = MaterialTheme.typography.bodyMedium,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.tertiary,
