@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
@@ -210,10 +211,16 @@ fun PracticeScreen(
         }
     }
 
-    val prepared = remember(score, trackAssignments, splitPoint) {
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val measuresPerSystem = when {
+        screenWidthDp >= 900 -> 4
+        screenWidthDp >= 600 -> 3
+        else -> 2
+    }
+    val prepared = remember(scoreId, trackAssignments, splitPoint) {
         NotationMapper.prepare(score, handAssignments = trackAssignments, splitPoint = splitPoint)
     }
-    val autoFingeringOverlay = remember(score, autoFingering) {
+    val autoFingeringOverlay = remember(scoreId, autoFingering) {
         if (autoFingering) AutoFingering.overlayFor(score) else emptyMap()
     }
     val engine = remember(prepared) { PracticeEngine(prepared) }
@@ -559,6 +566,7 @@ fun PracticeScreen(
                 prepared = prepared,
                 steps = displaySteps,
                 snapshot = snapshot.copy(stepIndex = displayIdx),
+                measuresPerSystem = measuresPerSystem,
                 darkSheet = darkSheetMusic,
                 isSelectingLoop = isSelectingLoop,
                 pendingLoopRange = pendingLoopRange,

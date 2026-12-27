@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -88,73 +89,70 @@ internal fun PracticeTopBar(
     onOpenGlobalSettings: () -> Unit,
     onOpenMidiSheet: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            TextButton(onClick = onBackToLibrary) {
-                Icon(
-                    imageVector = AppIcons.ArrowBack,
-                    contentDescription = "Back to Scores",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Scores", color = MaterialTheme.colorScheme.primary)
-            }
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(onClick = onOpenRename)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val isCompact = maxWidth < 900.dp
+
+        val titleBlock: @Composable (Modifier) -> Unit = { mod ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = mod,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    Text(
-                        text = scoreTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                    )
+                TextButton(onClick = onBackToLibrary) {
                     Icon(
-                        imageVector = AppIcons.Edit,
-                        contentDescription = "Rename score",
-                        modifier = Modifier.size(15.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        imageVector = AppIcons.ArrowBack,
+                        contentDescription = "Back to Scores",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Scores", color = MaterialTheme.colorScheme.primary)
+                }
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .clickable(onClick = onOpenRename)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Text(
+                            text = scoreTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            imageVector = AppIcons.Edit,
+                            contentDescription = "Rename score",
+                            modifier = Modifier.size(15.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    val handSuffix = when (handFilter) {
+                        PracticeHandFilter.BOTH -> ""
+                        PracticeHandFilter.RIGHT -> " · Right"
+                        PracticeHandFilter.LEFT -> " · Left"
+                    }
+                    val progressText = if (snapshot.isComplete) {
+                        "Finished"
+                    } else {
+                        "Bar ${snapshot.currentMeasure} · ${snapshot.stepIndex + 1}/${snapshot.totalSteps}$handSuffix"
+                    }
+                    Text(
+                        text = progressText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (snapshot.isComplete) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                val handSuffix = when (handFilter) {
-                    PracticeHandFilter.BOTH -> ""
-                    PracticeHandFilter.RIGHT -> " · Right"
-                    PracticeHandFilter.LEFT -> " · Left"
-                }
-                val progressText = if (snapshot.isComplete) {
-                    "Finished"
-                } else {
-                    "Bar ${snapshot.currentMeasure} · ${snapshot.stepIndex + 1}/${snapshot.totalSteps}$handSuffix"
-                }
-                Text(
-                    text = progressText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (snapshot.isComplete) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
 
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        val transportControls: @Composable () -> Unit = {
             if (isSelectingLoop) {
                 val rangeLabel = pendingLoopRange?.let { r ->
                     if (r.first == r.last) "Bar ${r.first}" else "Bars ${r.first}–${r.last}"
@@ -293,11 +291,57 @@ internal fun PracticeTopBar(
                 ) {
                     Text("Tools")
                 }
-                SettingsGearButton(onClick = onOpenGlobalSettings)
-                MidiStatusPill(
-                    connectedName = connectedDeviceLabel,
-                    onClick = onOpenMidiSheet,
-                )
+            }
+        }
+
+        if (isCompact) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    titleBlock(Modifier.weight(1f))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SettingsGearButton(onClick = onOpenGlobalSettings)
+                        MidiStatusPill(
+                            connectedName = connectedDeviceLabel,
+                            onClick = onOpenMidiSheet,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    transportControls()
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                titleBlock(Modifier.weight(1f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    transportControls()
+                    SettingsGearButton(onClick = onOpenGlobalSettings)
+                    MidiStatusPill(
+                        connectedName = connectedDeviceLabel,
+                        onClick = onOpenMidiSheet,
+                    )
+                }
             }
         }
     }
@@ -326,15 +370,35 @@ internal fun PracticeTempoBar(
     onTempoPercentChange: (Int) -> Unit,
     onDismiss: () -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val haptic = LocalHapticFeedback.current
+    val tempoSliderState = remember {
+        SliderState(
+            value = tempoPercent.toFloat(),
+            trackRange = 25f..120f,
+        )
+    }
+    LaunchedEffect(tempoPercent) {
+        val target = tempoPercent.toFloat()
+        if (tempoSliderState.value != target) {
+            tempoSliderState.value = target
+        }
+    }
+    val onTempoSliderChange: (Float) -> Unit = { raw ->
+        val snapped = if (raw in 96f..104f) {
+            100
+        } else {
+            (kotlin.math.round(raw / 5f).toInt() * 5).coerceIn(25, 120)
+        }
+        tempoSliderState.value = if (snapped == 100) 100f else raw
+        if (snapped != tempoPercent) {
+            if (snapped == 100) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            onTempoPercentChange(snapped)
+        }
+    }
+
+    val tempoButtons: @Composable () -> Unit = {
         Button(
             onClick = onToggleTempoPlaying,
             shape = RoundedCornerShape(50),
@@ -350,7 +414,6 @@ internal fun PracticeTempoBar(
             onClick = onToggleSynthAudio,
             label = { Text(if (synthAudioEnabled) "Sound On" else "Sound Off") },
         )
-        val haptic = LocalHapticFeedback.current
         if (synthAudioEnabled && !(sendToPiano && canSendMidi)) {
             OutlinedButton(
                 onClick = onTogglePianoVoice,
@@ -377,6 +440,9 @@ internal fun PracticeTempoBar(
                 label = { Text(if (sendToPiano) "Out: FP-10" else "Out: Tablet") },
             )
         }
+    }
+
+    val tempoReadouts: @Composable () -> Unit = {
         Box(
             modifier = Modifier
                 .size(12.dp)
@@ -421,43 +487,75 @@ internal fun PracticeTempoBar(
                 color = MaterialTheme.colorScheme.tertiary,
             )
         }
-        val tempoSliderState = remember {
-            SliderState(
-                value = tempoPercent.toFloat(),
-                trackRange = 25f..120f,
-            )
-        }
-        LaunchedEffect(tempoPercent) {
-            val target = tempoPercent.toFloat()
-            if (tempoSliderState.value != target) {
-                tempoSliderState.value = target
-            }
-        }
-        Slider(
-            state = tempoSliderState,
-            onValueChange = { raw ->
-                val snapped = if (raw in 96f..104f) {
-                    100
-                } else {
-                    (kotlin.math.round(raw / 5f).toInt() * 5).coerceIn(25, 120)
-                }
-                tempoSliderState.value = if (snapped == 100) 100f else raw
-                if (snapped != tempoPercent) {
-                    if (snapped == 100) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        if (maxWidth < 900.dp) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tempoButtons()
                     }
-                    onTempoPercentChange(snapped)
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = AppIcons.Close,
+                            contentDescription = "Hide tempo bar",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-            },
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onDismiss) {
-            Icon(
-                imageVector = AppIcons.Close,
-                contentDescription = "Hide tempo bar",
-                modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    tempoReadouts()
+                    Slider(
+                        state = tempoSliderState,
+                        onValueChange = onTempoSliderChange,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                tempoButtons()
+                tempoReadouts()
+                Slider(
+                    state = tempoSliderState,
+                    onValueChange = onTempoSliderChange,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = AppIcons.Close,
+                        contentDescription = "Hide tempo bar",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
