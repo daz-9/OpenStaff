@@ -194,28 +194,35 @@ fun SheetMusicView(
                 // Consumes multi-touch events and suppresses single-tap measure jumps so the bar never shifts.
                 var twoFingerDownAt = 0L
                 var sawTwoFingers = false
+                var twoFingerFired = false
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val pressedCount = event.changes.count { it.pressed }
                         if (pressedCount == 2 && !sawTwoFingers) {
                             sawTwoFingers = true
+                            twoFingerFired = false
                             twoFingerDownAt = System.currentTimeMillis()
                             sheetSuppressSingleTapUntilMs[0] = twoFingerDownAt + 600L
                             event.changes.forEach { it.consume() }
                         } else if (pressedCount > 2) {
                             sawTwoFingers = false
+                            twoFingerFired = false
                             sheetSuppressSingleTapUntilMs[0] = System.currentTimeMillis() + 600L
                             event.changes.forEach { it.consume() }
                         } else if (sawTwoFingers) {
                             sheetSuppressSingleTapUntilMs[0] = System.currentTimeMillis() + 450L
                             event.changes.forEach { it.consume() }
-                            if (pressedCount == 0) {
-                                sawTwoFingers = false
+                            if (!twoFingerFired && pressedCount < 2) {
+                                twoFingerFired = true
                                 if (System.currentTimeMillis() - twoFingerDownAt <= 350L) {
                                     sheetHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     sheetOnDoubleTap?.invoke()
                                 }
+                            }
+                            if (pressedCount == 0) {
+                                sawTwoFingers = false
+                                twoFingerFired = false
                             }
                         }
                     }
