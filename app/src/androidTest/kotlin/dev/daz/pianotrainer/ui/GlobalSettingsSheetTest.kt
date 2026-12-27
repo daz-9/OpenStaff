@@ -65,6 +65,8 @@ class GlobalSettingsSheetTest {
 
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
         composeRule.onNodeWithText("1 (Off)").assertIsDisplayed()
+        composeRule.onNodeWithText("Chord Timing Window").assertIsDisplayed()
+        composeRule.onNodeWithText("250 ms").assertIsDisplayed()
 
         composeRule.onNodeWithText("Note Duration Tracking")
             .performScrollTo()

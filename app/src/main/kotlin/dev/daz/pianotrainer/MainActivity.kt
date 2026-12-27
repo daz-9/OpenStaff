@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
             }
             var darkSheetMusic by remember { mutableStateOf(prefsRepository.loadDarkSheetMusic()) }
             var minHitVelocity by remember { mutableStateOf(prefsRepository.loadMinHitVelocity()) }
+            var chordWindowMs by remember { mutableStateOf(prefsRepository.loadChordWindowMs()) }
             var durationTrackingEnabled by remember { mutableStateOf(prefsRepository.loadDurationTracking()) }
             var showPedalInSimpleMode by remember { mutableStateOf(prefsRepository.loadShowPedalInSimpleMode()) }
             var twoFingerQuickSettings by remember { mutableStateOf(prefsRepository.loadGestureTwoFingerQuickSettings()) }
@@ -451,6 +452,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     midiManager = midiManager,
                                     minHitVelocity = minHitVelocity,
+                                    chordWindowMs = chordWindowMs,
                                     durationTrackingEnabled = durationTrackingEnabled,
                                     showPedalInSimpleMode = showPedalInSimpleMode,
                                     twoFingerQuickSettingsEnabled = twoFingerQuickSettings,
@@ -505,6 +507,7 @@ class MainActivity : ComponentActivity() {
                 if (showGlobalSettings) {
                     GlobalSettingsSheet(
                         minHitVelocity = minHitVelocity,
+                        chordWindowMs = chordWindowMs,
                         durationTrackingEnabled = durationTrackingEnabled,
                         showPedalInSimpleMode = showPedalInSimpleMode,
                         twoFingerQuickSettingsEnabled = twoFingerQuickSettings,
@@ -516,6 +519,10 @@ class MainActivity : ComponentActivity() {
                         onMinHitVelocityChange = { next ->
                             minHitVelocity = next
                             prefsRepository.saveMinHitVelocity(next)
+                        },
+                        onChordWindowMsChange = { next ->
+                            chordWindowMs = next
+                            prefsRepository.saveChordWindowMs(next)
                         },
                         onDurationTrackingChange = { next ->
                             durationTrackingEnabled = next

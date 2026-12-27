@@ -100,6 +100,13 @@ class ScorePrefsRepository(context: Context) {
         prefs.edit().putInt("global:min_hit_velocity", minVelocity.coerceIn(1, 64)).apply()
     }
 
+    fun loadChordWindowMs(): Int =
+        prefs.getInt("global:chord_window_ms", PracticeEngine.DEFAULT_CHORD_WINDOW_MS.toInt()).coerceIn(0, 500)
+
+    fun saveChordWindowMs(windowMs: Int) {
+        prefs.edit().putInt("global:chord_window_ms", windowMs.coerceIn(0, 500)).apply()
+    }
+
     fun loadDurationTracking(): Boolean = prefs.getBoolean("global:duration_tracking", true)
 
     fun saveDurationTracking(enabled: Boolean) {

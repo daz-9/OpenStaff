@@ -87,6 +87,7 @@ fun SettingsGearButton(
 @Composable
 fun GlobalSettingsSheet(
     minHitVelocity: Int,
+    chordWindowMs: Int = 250,
     durationTrackingEnabled: Boolean,
     showPedalInSimpleMode: Boolean = false,
     twoFingerQuickSettingsEnabled: Boolean = true,
@@ -96,6 +97,7 @@ fun GlobalSettingsSheet(
     themePalette: ThemePalette,
     darkSheetMusic: Boolean,
     onMinHitVelocityChange: (Int) -> Unit,
+    onChordWindowMsChange: (Int) -> Unit = {},
     onDurationTrackingChange: (Boolean) -> Unit,
     onShowPedalInSimpleModeChange: (Boolean) -> Unit = {},
     onTwoFingerQuickSettingsChange: (Boolean) -> Unit = {},
@@ -176,6 +178,57 @@ fun GlobalSettingsSheet(
                         "Accepts every MIDI note hit (velocity 1–127). Raise this to ignore accidental light key brushes."
                     } else {
                         "Hits softer than velocity $minHitVelocity are ignored on the sheet music (still shown on the keyboard)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // Chord Simultaneity Window
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Chord Timing Window",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = if (chordWindowMs <= 0) "Off" else "$chordWindowMs ms",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+
+                val chordSliderState = remember {
+                    SliderState(
+                        value = chordWindowMs.toFloat(),
+                        trackRange = 0f..500f,
+                    )
+                }
+                LaunchedEffect(chordWindowMs) {
+                    val target = chordWindowMs.toFloat()
+                    if (chordSliderState.value != target) {
+                        chordSliderState.value = target
+                    }
+                }
+                Slider(
+                    state = chordSliderState,
+                    onValueChange = {
+                        chordSliderState.value = it
+                        val snapped = ((it / 25f).toInt() * 25).coerceIn(0, 500)
+                        onChordWindowMsChange(snapped)
+                    },
+                )
+                Text(
+                    text = if (chordWindowMs <= 0) {
+                        "Allows completing chords one note at a time with no time limit."
+                    } else {
+                        "All notes in a chord must be struck within $chordWindowMs ms of each other to advance in Wait-for-Note mode."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

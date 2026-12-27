@@ -88,6 +88,7 @@ fun PracticeScreen(
     darkSheetMusic: Boolean = false,
     onToggleDarkSheetMusic: () -> Unit = {},
     minHitVelocity: Int = 1,
+    chordWindowMs: Int = PracticeEngine.DEFAULT_CHORD_WINDOW_MS.toInt(),
     durationTrackingEnabled: Boolean = true,
     showPedalInSimpleMode: Boolean = false,
     twoFingerQuickSettingsEnabled: Boolean = true,
@@ -243,7 +244,12 @@ fun PracticeScreen(
     val autoFingeringOverlay = remember(scoreId, autoFingering) {
         if (autoFingering) AutoFingering.overlayFor(score) else emptyMap()
     }
-    val engine = remember(prepared) { PracticeEngine(prepared) }
+    val engine = remember(prepared) {
+        PracticeEngine(prepared, chordWindowMs = chordWindowMs.toLong())
+    }
+    LaunchedEffect(engine, chordWindowMs) {
+        engine.chordWindowMs = chordWindowMs.toLong()
+    }
     var snapshot by remember(engine) { mutableStateOf(engine.snapshot()) }
     var handFilter by remember(engine) { mutableStateOf(PracticeHandFilter.BOTH) }
     var isSelectingLoop by remember(engine) { mutableStateOf(false) }
