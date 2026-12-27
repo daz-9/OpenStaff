@@ -407,9 +407,21 @@ private fun GrandStaffSystemRow(
         }
         map
     }
-    val verticalLayout = remember(sysMeasures, stepsByMeasure, octavaByMeasure) {
+    val sysHasPedals = remember(sysMeasures, prepared, measureStartByNum, measureLenByNum) {
+        val pedals = prepared.score.pedalMarkings
+        if (pedals.isEmpty() || sysMeasures.isEmpty()) {
+            false
+        } else {
+            val tpq = prepared.score.ticksPerQuarter.coerceAtLeast(1)
+            val sysStart = measureStartByNum[sysMeasures.first()] ?: 0L
+            val lastM = sysMeasures.last()
+            val sysEnd = (measureStartByNum[lastM] ?: sysStart) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
+            pedals.any { it.tick in sysStart until sysEnd }
+        }
+    }
+    val verticalLayout = remember(sysMeasures, stepsByMeasure, octavaByMeasure, sysHasPedals) {
         val sysSteps = sysMeasures.flatMap { stepsByMeasure[it].orEmpty() }
-        SystemVerticalLayout.compute(sysSteps, octavaByMeasure)
+        SystemVerticalLayout.compute(sysSteps, octavaByMeasure, hasPedals = sysHasPedals)
     }
     val restsByMeasure = remember(sysMeasures, stepsByMeasure, measureByNum, prepared) {
         val tpq = prepared.score.ticksPerQuarter.coerceAtLeast(1)

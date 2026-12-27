@@ -275,6 +275,7 @@ data class SystemVerticalLayout(
         fun compute(
             systemSteps: List<PracticeStep>,
             octavaByMeasure: Map<Pair<Int, StaffClef>, Int> = emptyMap(),
+            hasPedals: Boolean = false,
         ): SystemVerticalLayout {
             var trebleMax = NotationMapper.TREBLE_TOP_LINE
             var trebleMin = NotationMapper.TREBLE_BOTTOM_LINE
@@ -296,15 +297,18 @@ data class SystemVerticalLayout(
             }
 
             // Extra 3.0 spaces above/below outermost note accommodates ledger lines, stems/beams, 8va/8vb, and fingering.
+            // When the system contains sustain pedal markings (Ped. / *), reserve an additional 2.4-space dedicated
+            // pedal lane underneath so markings never collide with low bass stems, ledger lines, or fingerings.
             val aboveTrebleSp = ((trebleMax - NotationMapper.TREBLE_TOP_LINE).coerceAtLeast(0)) * 0.5f + 3.0f
             val belowTrebleSp = ((NotationMapper.TREBLE_BOTTOM_LINE - trebleMin).coerceAtLeast(0)) * 0.5f
             val aboveBassSp = ((bassMax - NotationMapper.BASS_TOP_LINE).coerceAtLeast(0)) * 0.5f
-            val belowBassSp = ((NotationMapper.BASS_BOTTOM_LINE - bassMin).coerceAtLeast(0)) * 0.5f + 3.0f
+            val pedalLaneSp = if (hasPedals) 2.4f else 0f
+            val belowBassSp = ((NotationMapper.BASS_BOTTOM_LINE - bassMin).coerceAtLeast(0)) * 0.5f + 3.0f + pedalLaneSp
 
             return SystemVerticalLayout(
                 topHeadroomSp = maxOf(MIN_TOP_SP, aboveTrebleSp),
                 interStaffGapSp = maxOf(MIN_MID_SP, belowTrebleSp + aboveBassSp + 3.2f),
-                bottomHeadroomSp = maxOf(MIN_BOTTOM_SP, belowBassSp),
+                bottomHeadroomSp = maxOf(MIN_BOTTOM_SP + pedalLaneSp, belowBassSp),
             )
         }
     }
