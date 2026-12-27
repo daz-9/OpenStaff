@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var scoreRepository: ScoreRepository
     private lateinit var prefsRepository: ScorePrefsRepository
     private lateinit var folderRepository: FolderRepository
-    private val pendingIncomingUri = MutableStateFlow<Uri?>(null)
+    private val pendingIncomingUris = MutableStateFlow<List<Uri>>(emptyList())
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         scoreRepository = ScoreRepository(this)
         prefsRepository = ScorePrefsRepository(this)
         folderRepository = FolderRepository(this)
-        extractIncomingUri(intent)?.let { pendingIncomingUri.value = it }
+        extractIncomingUris(intent).takeIf { it.isNotEmpty() }?.let { pendingIncomingUris.value = it }
 
         setContent {
             val scope = rememberCoroutineScope()
@@ -134,27 +134,54 @@ class MainActivity : ComponentActivity() {
                 scope.launch(Dispatchers.IO) { folderRepository.save(newState) }
             }
 
-            val incomingUri by pendingIncomingUri.collectAsState()
-            LaunchedEffect(incomingUri) {
-                val uri = incomingUri ?: return@LaunchedEffect
-                pendingIncomingUri.value = null
+            val incomingUris by pendingIncomingUris.collectAsState()
+            LaunchedEffect(incomingUris) {
+                if (incomingUris.isEmpty()) return@LaunchedEffect
+                val uris = incomingUris
+                pendingIncomingUris.value = emptyList()
                 val pillJob = scope.launch {
                     delay(350L)
-                    loadingMessage = "Importing score…"
+                    loadingMessage = if (uris.size == 1) "Importing score…" else "Importing ${uris.size} scores…"
                 }
                 try {
-                    val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uri) }
-                    imported.onSuccess { entry ->
-                        scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                        val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
-                        loaded.onSuccess { score ->
-                            activeScore = entry.id to score
-                            importStatus = "Imported \"${entry.title}\""
+                    if (uris.size == 1) {
+                        val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uris.first()) }
+                        imported.onSuccess { entry ->
+                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                            val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
+                            loaded.onSuccess { score ->
+                                activeScore = entry.id to score
+                                importStatus = "Imported \"${entry.title}\""
+                            }.onFailure { err ->
+                                importStatus = "Imported but could not open: ${err.message}"
+                            }
                         }.onFailure { err ->
-                            importStatus = "Imported but could not open: ${err.message}"
+                            importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
                         }
-                    }.onFailure { err ->
-                        importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
+                    } else {
+                        var importedCount = 0
+                        var firstError: String? = null
+                        withContext(Dispatchers.IO) {
+                            uris.forEachIndexed { idx, uri ->
+                                withContext(Dispatchers.Main) {
+                                    if (loadingMessage != null) loadingMessage = "Importing ${idx + 1} / ${uris.size}…"
+                                }
+                                scoreRepository.importFromUri(uri)
+                                    .onSuccess { importedCount++ }
+                                    .onFailure { err ->
+                                        if (firstError == null) firstError = err.message ?: "unsupported score file"
+                                    }
+                            }
+                        }
+                        if (importedCount > 0) {
+                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                        }
+                        val failedCount = uris.size - importedCount
+                        importStatus = when {
+                            importedCount == 0 -> "Import failed: ${firstError ?: "unsupported score file"}"
+                            failedCount == 0 -> "Imported $importedCount scores"
+                            else -> "Imported $importedCount scores ($failedCount failed)"
+                        }
                     }
                 } finally {
                     pillJob.cancel()
@@ -293,25 +320,47 @@ class MainActivity : ComponentActivity() {
                                 val destName = next.folders.firstOrNull { it.id == targetParentId }?.name ?: "Library"
                                 importStatus = "Moved folder to \"$destName\""
                             },
-                            onImportUri = { uri ->
+                            onImportUris = { uris ->
                                 scope.launch {
+                                    val targetFolderId = currentFolderId
                                     val pillJob = scope.launch {
                                         delay(350L)
-                                        loadingMessage = "Importing score…"
+                                        loadingMessage = if (uris.size == 1) "Importing score…" else "Importing ${uris.size} scores…"
                                     }
                                     try {
-                                        val result = withContext(Dispatchers.IO) {
-                                            scoreRepository.importFromUri(uri)
+                                        val importedEntries = mutableListOf<StoredScoreEntry>()
+                                        var firstError: String? = null
+                                        withContext(Dispatchers.IO) {
+                                            uris.forEachIndexed { idx, uri ->
+                                                if (uris.size > 1) {
+                                                    withContext(Dispatchers.Main) {
+                                                        if (loadingMessage != null) loadingMessage = "Importing ${idx + 1} / ${uris.size}…"
+                                                    }
+                                                }
+                                                scoreRepository.importFromUri(uri)
+                                                    .onSuccess { entry -> importedEntries.add(entry) }
+                                                    .onFailure { err ->
+                                                        if (firstError == null) firstError = err.message ?: "invalid score file"
+                                                    }
+                                            }
                                         }
-                                        result.onSuccess { entry ->
+                                        if (importedEntries.isNotEmpty()) {
                                             scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
                                             // Import directly into the currently open folder.
-                                            if (currentFolderId != null) {
-                                                updateFolders(FolderTree.moveScore(folderState, entry.id, currentFolderId))
+                                            if (targetFolderId != null) {
+                                                var nextFolders = folderState
+                                                importedEntries.forEach { entry ->
+                                                    nextFolders = FolderTree.moveScore(nextFolders, entry.id, targetFolderId)
+                                                }
+                                                updateFolders(nextFolders)
                                             }
-                                            importStatus = "Imported \"${entry.title}\""
-                                        }.onFailure { err ->
-                                            importStatus = "Import failed: ${err.message ?: "invalid score file"}"
+                                        }
+                                        val failedCount = uris.size - importedEntries.size
+                                        importStatus = when {
+                                            importedEntries.isEmpty() -> "Import failed: ${firstError ?: "invalid score file"}"
+                                            uris.size == 1 -> "Imported \"${importedEntries.first().title}\""
+                                            failedCount == 0 -> "Imported ${importedEntries.size} scores"
+                                            else -> "Imported ${importedEntries.size} scores ($failedCount failed)"
                                         }
                                     } finally {
                                         pillJob.cancel()
@@ -489,20 +538,31 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractIncomingUri(intent)?.let { pendingIncomingUri.value = it }
+        extractIncomingUris(intent).takeIf { it.isNotEmpty() }?.let { pendingIncomingUris.value = it }
     }
 
-    private fun extractIncomingUri(intent: Intent?): Uri? {
-        if (intent == null) return null
+    private fun extractIncomingUris(intent: Intent?): List<Uri> {
+        if (intent == null) return emptyList()
         return when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> {
+                val uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                }
+                listOfNotNull(uri)
             }
-            else -> null
+            Intent.ACTION_SEND_MULTIPLE -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                }
+            }
+            else -> emptyList()
         }
     }
 

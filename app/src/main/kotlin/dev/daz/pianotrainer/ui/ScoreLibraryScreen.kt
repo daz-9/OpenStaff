@@ -114,7 +114,7 @@ fun ScoreLibraryScreen(
     onDeleteFolder: (folderId: String) -> Unit,
     onMoveScore: (scoreId: String, targetFolderId: String?) -> Unit,
     onMoveFolder: (folderId: String, targetParentId: String?) -> Unit,
-    onImportUri: (Uri) -> Unit,
+    onImportUris: (List<Uri>) -> Unit,
     onOpenScore: (StoredScoreEntry) -> Unit,
     onScoreOpenOrigin: (TransformOrigin) -> Unit = {},
     onDeleteScore: (StoredScoreEntry) -> Unit,
@@ -164,9 +164,9 @@ fun ScoreLibraryScreen(
     }
 
     val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) onImportUri(uri)
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) onImportUris(uris)
     }
 
     val existingScoreIds = remember(scores) { scores.map { it.id }.toSet() }
