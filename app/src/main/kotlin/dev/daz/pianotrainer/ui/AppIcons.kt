@@ -222,6 +222,24 @@ internal object AppIcons {
         }
     }
 
+    val Replay: ImageVector by lazy {
+        icon("Replay") {
+            moveTo(12f, 5f)
+            verticalLineTo(1f)
+            lineTo(7f, 6f)
+            lineToRelative(5f, 5f)
+            verticalLineTo(7f)
+            curveToRelative(3.31f, 0f, 6f, 2.69f, 6f, 6f)
+            reflectiveCurveToRelative(-2.69f, 6f, -6f, 6f)
+            reflectiveCurveToRelative(-6f, -2.69f, -6f, -6f)
+            horizontalLineTo(4f)
+            curveToRelative(0f, 4.42f, 3.58f, 8f, 8f, 8f)
+            reflectiveCurveToRelative(8f, -3.58f, 8f, -8f)
+            reflectiveCurveToRelative(-3.58f, -8f, -8f, -8f)
+            close()
+        }
+    }
+
     val MoreVert: ImageVector by lazy {
         icon("MoreVert") {
             moveTo(12f, 8f)

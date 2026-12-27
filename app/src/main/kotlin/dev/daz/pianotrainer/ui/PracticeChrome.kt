@@ -7,9 +7,11 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +63,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,7 +80,7 @@ import dev.daz.pianotrainer.score.PracticeHandFilter
 import dev.daz.pianotrainer.score.PracticeSnapshot
 import dev.daz.pianotrainer.score.RhythmSummary
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun PracticeTopBar(
     scoreTitle: String,
@@ -95,6 +101,8 @@ internal fun PracticeTopBar(
     onStartLoopSelection: () -> Unit,
     onClearLoop: () -> Unit,
     onNextMeasure: () -> Unit,
+    onResetBar: () -> Unit,
+    onResetAll: () -> Unit,
     onTogglePlay: () -> Unit,
     onToggleRecord: () -> Unit,
     onOpenTools: () -> Unit,
@@ -250,6 +258,35 @@ internal fun PracticeTopBar(
                             tint = MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                }
+                // Reset button: tap = start of current bar (or repeat start if looping), double-tap = start of piece (or repeat start).
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .semantics {
+                            contentDescription = if (activeLoopRange != null) {
+                                "Reset to start of loop"
+                            } else {
+                                "Reset to start of bar. Double tap to reset to beginning of piece."
+                            }
+                            role = Role.Button
+                        }
+                        .combinedClickable(
+                            onClick = onResetBar,
+                            onDoubleClick = onResetAll,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Replay,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
                 val playCorner by animateDpAsState(
                     targetValue = if (isTempoPlaying) 12.dp else 24.dp,

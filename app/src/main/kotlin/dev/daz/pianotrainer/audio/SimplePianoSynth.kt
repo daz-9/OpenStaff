@@ -2,7 +2,9 @@ package dev.daz.pianotrainer.audio
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
@@ -124,8 +126,78 @@ class SimplePianoSynth(
     }
 
     private val running = AtomicBoolean(false)
+    private val hasAudioFocus = AtomicBoolean(false)
+    @Volatile
+    private var duckGain: Float = 1.0f
+    @Volatile
+    var onAudioFocusLost: (() -> Unit)? = null
+
     private var worker: Thread? = null
     private var audioTrack: AudioTrack? = null
+    private val audioManager: AudioManager? by lazy {
+        context?.applicationContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val mediaAudioAttributes: AudioAttributes by lazy {
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+    }
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
+        when (change) {
+            AudioManager.AUDIOFOCUS_LOSS,
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                hasAudioFocus.set(false)
+                duckGain = 1.0f
+                engine.clear()
+                effect.reset()
+                runCatching { audioTrack?.flush() }
+                onAudioFocusLost?.invoke()
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                duckGain = 0.25f
+            }
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasAudioFocus.set(true)
+                duckGain = 1.0f
+            }
+        }
+    }
+    private val audioFocusRequest: AudioFocusRequest? by lazy {
+        if (context == null) {
+            null
+        } else {
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(mediaAudioAttributes)
+                .setAcceptsDelayedFocusGain(false)
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener(focusChangeListener)
+                .build()
+        }
+    }
+
+    private fun requestAudioFocusIfNeeded(): Boolean {
+        val am = audioManager ?: return true
+        val req = audioFocusRequest ?: return true
+        if (hasAudioFocus.get()) return true
+        val granted = runCatching {
+            am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }.getOrDefault(true)
+        if (granted) {
+            hasAudioFocus.set(true)
+            duckGain = 1.0f
+        }
+        return granted
+    }
+
+    fun abandonAudioFocus() {
+        val am = audioManager ?: return
+        val req = audioFocusRequest ?: return
+        if (hasAudioFocus.compareAndSet(true, false)) {
+            duckGain = 1.0f
+            runCatching { am.abandonAudioFocusRequest(req) }
+        }
+    }
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
@@ -179,9 +251,10 @@ class SimplePianoSynth(
                     if (active || tailBlocks > 0) {
                         if (!active) tailBlocks--
                         effect.process(left, right, frames)
+                        val gain = duckGain.toDouble() * 0.94
                         for (i in 0 until frames) {
-                            val l = tanh(left[i].toDouble() * 0.94)
-                            val r = tanh(right[i].toDouble() * 0.94)
+                            val l = tanh(left[i].toDouble() * gain)
+                            val r = tanh(right[i].toDouble() * gain)
                             interleaved[i * 2] = (l * Short.MAX_VALUE).toInt()
                                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                                 .toShort()
@@ -211,6 +284,7 @@ class SimplePianoSynth(
     }
 
     fun noteOn(pitch: Int, velocity: Int = 88) {
+        if (!requestAudioFocusIfNeeded()) return
         if (!running.get()) start()
         engine.noteOn(pitch, velocity)
     }
@@ -234,6 +308,7 @@ class SimplePianoSynth(
         engine.clear()
         effect.reset()
         runCatching { audioTrack?.flush() }
+        abandonAudioFocus()
     }
 
     /**
@@ -241,6 +316,7 @@ class SimplePianoSynth(
      * can audition voices directly from the voice picker modal.
      */
     fun playAuditionChord() {
+        if (!requestAudioFocusIfNeeded()) return
         if (!running.get()) start()
         Thread({
             val notes = intArrayOf(48, 60, 64, 67, 72)
@@ -263,6 +339,7 @@ class SimplePianoSynth(
      * Plays a short crisp woodblock metronome click (~18ms) on a background AudioTrack write.
      */
     fun playClick(accent: Boolean = false) {
+        if (!requestAudioFocusIfNeeded()) return
         Thread({
             val clickSr = 44100
             val len = (clickSr * 0.022).toInt()
@@ -305,6 +382,7 @@ class SimplePianoSynth(
     }
 
     fun release() {
+        abandonAudioFocus()
         if (!running.compareAndSet(true, false)) {
             engine.clear()
             effect.reset()

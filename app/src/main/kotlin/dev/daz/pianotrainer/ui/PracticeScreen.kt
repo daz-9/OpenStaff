@@ -146,7 +146,17 @@ fun PracticeScreen(
     val synth = remember { SimplePianoSynth(context = context, initialVoice = pianoVoice) }
     LaunchedEffect(pianoVoice) { synth.voice = pianoVoice }
     LaunchedEffect(reverbEnabled) { synth.reverbEnabled = reverbEnabled }
-    DisposableEffect(Unit) { onDispose { synth.release() } }
+    DisposableEffect(synth, coroutineScope) {
+        synth.onAudioFocusLost = {
+            coroutineScope.launch(Dispatchers.Main.immediate) {
+                isTempoPlaying = false
+            }
+        }
+        onDispose {
+            synth.onAudioFocusLost = null
+            synth.release()
+        }
+    }
 
     // Pause playback and silence audio cleanly whenever the app goes to background so Android
     // process throttling / AudioTrack underruns never cause burst catch-up notes or stuck audio.
@@ -314,6 +324,7 @@ fun PracticeScreen(
     LaunchedEffect(engine, tempoMode, isTempoPlaying, synthAudioEnabled, sendToPiano, canSendMidi) {
         if (!tempoMode || !isTempoPlaying) {
             synth.allNotesOff()
+            synth.abandonAudioFocus()
             if (canSendMidi) midiManager.sendAllNotesOff()
             return@LaunchedEffect
         }
@@ -359,6 +370,7 @@ fun PracticeScreen(
             }
         } finally {
             synth.allNotesOff()
+            synth.abandonAudioFocus()
             if (usePianoOut) midiManager.sendAllNotesOff()
         }
     }
@@ -496,6 +508,20 @@ fun PracticeScreen(
                 },
                 onNextMeasure = {
                     engine.nextMeasure()
+                    snapshot = engine.snapshot()
+                },
+                onResetBar = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (activeLoopRange != null) {
+                        engine.reset()
+                        snapshot = engine.snapshot()
+                    } else {
+                        jumpToMeasure(snapshot.currentMeasure)
+                    }
+                },
+                onResetAll = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    engine.reset()
                     snapshot = engine.snapshot()
                 },
                 onTogglePlay = {
