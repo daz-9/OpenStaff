@@ -263,9 +263,22 @@ data class SystemVerticalLayout(
     val topHeadroomSp: Float,
     val interStaffGapSp: Float,
     val bottomHeadroomSp: Float,
+    val belowTrebleSp: Float = 0f,
+    val aboveBassSp: Float = 0f,
 ) {
     /** Total system height in staff spaces (includes 4 spaces for treble + 4 for bass). */
     val totalHeightSp: Float get() = topHeadroomSp + 4f + interStaffGapSp + 4f + bottomHeadroomSp
+
+    /**
+     * Vertical offset (in staff spaces below the treble staff's bottom line) centered inside the
+     * clear lane between low treble notes and high bass chords so dynamics & hairpins don't collide.
+     */
+    val dynamicsOffsetFromTrebleBottomSp: Float
+        get() {
+            val clearStart = belowTrebleSp + 0.8f
+            val clearEnd = (interStaffGapSp - aboveBassSp - 0.8f).coerceAtLeast(clearStart)
+            return (clearStart + clearEnd) * 0.5f
+        }
 
     companion object {
         private const val MIN_TOP_SP = 3.0f
@@ -307,8 +320,10 @@ data class SystemVerticalLayout(
 
             return SystemVerticalLayout(
                 topHeadroomSp = maxOf(MIN_TOP_SP, aboveTrebleSp),
-                interStaffGapSp = maxOf(MIN_MID_SP, belowTrebleSp + aboveBassSp + 3.2f),
+                interStaffGapSp = maxOf(MIN_MID_SP, belowTrebleSp + aboveBassSp + 3.8f),
                 bottomHeadroomSp = maxOf(MIN_BOTTOM_SP + pedalLaneSp, belowBassSp),
+                belowTrebleSp = belowTrebleSp,
+                aboveBassSp = aboveBassSp,
             )
         }
     }

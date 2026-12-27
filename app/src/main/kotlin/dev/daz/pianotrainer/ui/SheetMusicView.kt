@@ -429,6 +429,10 @@ private fun GrandStaffSystemRow(
         for (mNum in sysMeasures) {
             val measureSteps = stepsByMeasure[mNum].orEmpty()
             if (measureSteps.isEmpty()) continue
+            val firstGraceCount = graceNotesByTick[measureSteps.first().startTick]?.size ?: 0
+            if (firstGraceCount > 0) {
+                noteAreaStart += firstGraceCount * (staffSpacing * 1.15f) + staffSpacing * 0.4f
+            }
             val mStartTick = measureStartByNum[mNum] ?: 0L
             val mTimeSig = prepared.score.timeSignatures.lastOrNull { it.tick <= mStartTick }
                 ?: prepared.score.initialTimeSignature
@@ -480,7 +484,7 @@ private fun GrandStaffSystemRow(
             val extraCenterOffset = ((h - verticalLayout.totalHeightSp * staffSpacing) / 2f).coerceAtLeast(0f)
             val trebleTopY = verticalLayout.topHeadroomSp * staffSpacing + extraCenterOffset
             val bassTopY = trebleTopY + staffHeight + interStaffGap
-            val dynamicsY = trebleTopY + staffHeight + interStaffGap * 0.54f
+            val dynamicsY = trebleTopY + staffHeight + verticalLayout.dynamicsOffsetFromTrebleBottomSp * staffSpacing
 
             val leftMargin = (w * 0.03f).coerceIn(28f, 52f)
             val rightMargin = w - leftMargin
@@ -507,7 +511,13 @@ private fun GrandStaffSystemRow(
             )
 
             val contentWidth = (rightMargin - headerX).coerceAtLeast(100f)
-            val measureWidth = contentWidth / measuresPerSystem.toFloat()
+            val (measureStarts, measureWidths) = computeProportionalMeasureLayout(
+                sysMeasures = sysMeasures,
+                stepsByMeasure = stepsByMeasure,
+                measuresPerSystem = measuresPerSystem,
+                headerX = headerX,
+                contentWidth = contentWidth,
+            )
 
             var prevKeySig = sysKeySig
             var prevTimeSig = sysTimeSig
@@ -523,9 +533,10 @@ private fun GrandStaffSystemRow(
                     val ms = measureStartByNum[mn] ?: continue
                     val ml = (measureLenByNum[mn] ?: (tpq.toLong() * 4L)).coerceAtLeast(1L)
                     if (tick in ms..(ms + ml)) {
-                        val mx = headerX + cIdx * measureWidth
+                        val mx = measureStarts[cIdx]
+                        val mw = measureWidths[cIdx]
                         val frac = ((tick - ms).toDouble() / ml.toDouble()).toFloat().coerceIn(0f, 1f)
-                        return mx + staffSpacing * 1.1f + frac * (measureWidth - staffSpacing * 1.8f).coerceAtLeast(12f)
+                        return mx + staffSpacing * 1.1f + frac * (mw - staffSpacing * 1.8f).coerceAtLeast(12f)
                     }
                 }
                 return null
@@ -533,7 +544,8 @@ private fun GrandStaffSystemRow(
 
             for (mCol in sysMeasures.indices) {
                 val mNum = sysMeasures[mCol]
-                val mStartX = headerX + mCol * measureWidth
+                val mStartX = measureStarts[mCol]
+                val measureWidth = measureWidths[mCol]
                 val mEndX = mStartX + measureWidth
                 val mStartTick = measureStartByNum[mNum] ?: 0L
                 val mKeySig = score.keySignatures.lastOrNull { it.tick <= mStartTick } ?: score.initialKeySignature
@@ -573,6 +585,10 @@ private fun GrandStaffSystemRow(
                 prevTimeSig = mTimeSig
 
                 val measureSteps = stepsByMeasure[mNum].orEmpty()
+                val firstGraceCount = measureSteps.firstOrNull()?.let { graceNotesByTick[it.startTick]?.size } ?: 0
+                if (firstGraceCount > 0) {
+                    noteAreaStart += firstGraceCount * (staffSpacing * 1.15f) + staffSpacing * 0.4f
+                }
                 val midX = mStartX + measureWidth / 2f
 
                 fun drawWholeMeasureRest(topY: Float, alpha: Float = 1f) {
@@ -645,7 +661,8 @@ private fun GrandStaffSystemRow(
             val sysStartTick = measureStartByNum[sysMeasures.first()] ?: 0L
             val lastM = sysMeasures.last()
             val sysEndTick = (measureStartByNum[lastM] ?: sysStartTick) + (measureLenByNum[lastM] ?: (tpq.toLong() * 4L))
-            drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, headerX + sysMeasures.size * measureWidth, dynamicsY, staffSpacing, palette, ::tickToSystemX)
+            val systemRightX = if (measureStarts.isNotEmpty()) measureStarts.last() + measureWidths.last() else rightMargin
+            drawHairpins(score.hairpins, sysStartTick, sysEndTick, headerX, systemRightX, dynamicsY, staffSpacing, palette, ::tickToSystemX)
             drawPedalMarkings(score.pedalMarkings, sysStartTick, sysEndTick, headerX, rightMargin, pedalY, staffSpacing, hasBravura, palette, musicPaint, ::tickToSystemX)
         }
 
@@ -766,7 +783,13 @@ private fun GrandStaffSystemRow(
         val headerX = computeSystemHeaderX(leftMargin, staffSpacing, sysIdx, sysKeySig)
 
         val contentWidth = (rightMargin - headerX).coerceAtLeast(100f)
-        val measureWidth = contentWidth / measuresPerSystem.toFloat()
+        val (measureStarts, measureWidths) = computeProportionalMeasureLayout(
+            sysMeasures = sysMeasures,
+            stepsByMeasure = stepsByMeasure,
+            measuresPerSystem = measuresPerSystem,
+            headerX = headerX,
+            contentWidth = contentWidth,
+        )
 
         var prevKeySig = sysKeySig
         var prevTimeSig = sysTimeSig
@@ -777,8 +800,8 @@ private fun GrandStaffSystemRow(
 
         for (mCol in sysMeasures.indices) {
             val mNum = sysMeasures[mCol]
-            val mStartX = headerX + mCol * measureWidth
-            val mEndX = mStartX + measureWidth
+            val mStartX = measureStarts[mCol]
+            val mEndX = mStartX + measureWidths[mCol]
             val mStartTick = measureStartByNum[mNum] ?: 0L
             val mKeySig = score.keySignatures.lastOrNull { it.tick <= mStartTick } ?: score.initialKeySignature
             val mTimeSig = score.timeSignatures.lastOrNull { it.tick <= mStartTick } ?: score.initialTimeSignature
@@ -817,6 +840,10 @@ private fun GrandStaffSystemRow(
 
             val measureSteps = stepsByMeasure[mNum].orEmpty()
             if (measureSteps.isEmpty()) continue
+            val firstGraceCount = graceNotesByTick[measureSteps.first().startTick]?.size ?: 0
+            if (firstGraceCount > 0) {
+                noteAreaStart += firstGraceCount * (staffSpacing * 1.15f) + staffSpacing * 0.4f
+            }
 
             val mLengthTicks = (measureLenByNum[mNum] ?: ((tpq.toLong() * 4L * mTimeSig.numerator.toLong()) / mTimeSig.denominator.coerceAtLeast(1).toLong())).coerceAtLeast(1L)
             val innerW = (mEndX - staffSpacing * 1.1f - noteAreaStart).coerceAtLeast(24f)
@@ -1041,4 +1068,43 @@ private fun GrandStaffSystemRow(
         }
         }
     }
+}
+
+/**
+ * Distributes horizontal width across measures in a system proportionally to note density
+ * (`sqrt(stepCount)`), clamped so sparse bars stay readable while dense 16th-note runs get room.
+ */
+internal fun computeProportionalMeasureLayout(
+    sysMeasures: List<Int>,
+    stepsByMeasure: Map<Int, List<PracticeStep>>,
+    measuresPerSystem: Int,
+    headerX: Float,
+    contentWidth: Float,
+): Pair<FloatArray, FloatArray> {
+    val count = sysMeasures.size
+    if (count == 0) return FloatArray(0) to FloatArray(0)
+
+    val rawWeights = FloatArray(count) { i ->
+        val steps = stepsByMeasure[sysMeasures[i]]?.size ?: 0
+        kotlin.math.sqrt(maxOf(4, steps).toDouble()).toFloat()
+    }
+    val avgWeight = (rawWeights.sum() / count.toFloat()).coerceAtLeast(1f)
+    val clamped = FloatArray(count) { i ->
+        rawWeights[i].coerceIn(avgWeight * 0.62f, avgWeight * 1.85f)
+    }
+    val totalWeight = clamped.sum().coerceAtLeast(1f)
+    // Partial final systems occupy a proportional fraction of contentWidth instead of stretching 1 bar full-width.
+    val targetSpan = if (count < measuresPerSystem) {
+        contentWidth * (count.toFloat() / measuresPerSystem.coerceAtLeast(1).toFloat())
+    } else {
+        contentWidth
+    }
+    val widths = FloatArray(count) { i -> targetSpan * (clamped[i] / totalWeight) }
+    val starts = FloatArray(count)
+    var x = headerX
+    for (i in 0 until count) {
+        starts[i] = x
+        x += widths[i]
+    }
+    return starts to widths
 }
