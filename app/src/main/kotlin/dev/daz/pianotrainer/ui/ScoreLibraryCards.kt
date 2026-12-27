@@ -48,7 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -116,7 +116,7 @@ internal fun FolderCard(
     subfolderCount: Int,
     scoreCount: Int,
     isDropTarget: Boolean = false,
-    onBoundsChanged: (Rect) -> Unit = {},
+    onCoordsChanged: (LayoutCoordinates) -> Unit = {},
     onOpen: () -> Unit,
     onRename: () -> Unit,
     onMove: () -> Unit,
@@ -136,17 +136,14 @@ internal fun FolderCard(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "folderCardScale",
     )
-    val cardCorner by animateDpAsState(
-        targetValue = if (isPressed || isDropTarget) 18.dp else 24.dp,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "folderCardCorner",
-    )
-    val countParts = buildList {
-        if (scoreCount > 0) add(if (scoreCount == 1) "1 score" else "$scoreCount scores")
-        if (subfolderCount > 0) add(if (subfolderCount == 1) "1 folder" else "$subfolderCount folders")
+    val subtitle = remember(scoreCount, subfolderCount) {
+        val parts = buildList {
+            if (scoreCount > 0) add(if (scoreCount == 1) "1 score" else "$scoreCount scores")
+            if (subfolderCount > 0) add(if (subfolderCount == 1) "1 folder" else "$subfolderCount folders")
+        }
+        if (parts.isEmpty()) "Empty" else parts.joinToString(" · ")
     }
-    val subtitle = if (countParts.isEmpty()) "Empty" else countParts.joinToString(" · ")
-    val shape = RoundedCornerShape(cardCorner)
+    val shape = if (isPressed || isDropTarget) ScoreCardPressedShape else ScoreCardDefaultShape
 
     Column(
         modifier = modifier
@@ -156,7 +153,7 @@ internal fun FolderCard(
                 scaleX = cardScale
                 scaleY = cardScale
             }
-            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
+            .onGloballyPositioned { coords -> onCoordsChanged(coords) }
             .clip(shape)
             .background(
                 if (isDropTarget) MaterialTheme.colorScheme.primaryContainer
@@ -210,31 +207,33 @@ internal fun FolderCard(
 
             Box {
                 OverflowButton(label = folder.name, onClick = { menuExpanded = true })
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Rename") },
-                        onClick = {
-                            menuExpanded = false
-                            onRename()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Move to folder…") },
-                        onClick = {
-                            menuExpanded = false
-                            onMove()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete folder", color = MaterialTheme.colorScheme.error) },
-                        onClick = {
-                            menuExpanded = false
-                            onDelete()
-                        },
-                    )
+                if (menuExpanded) {
+                    DropdownMenu(
+                        expanded = true,
+                        onDismissRequest = { menuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Rename") },
+                            onClick = {
+                                menuExpanded = false
+                                onRename()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Move to folder…") },
+                            onClick = {
+                                menuExpanded = false
+                                onMove()
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete folder", color = MaterialTheme.colorScheme.error) },
+                            onClick = {
+                                menuExpanded = false
+                                onDelete()
+                            },
+                        )
+                    }
                 }
             }
         }

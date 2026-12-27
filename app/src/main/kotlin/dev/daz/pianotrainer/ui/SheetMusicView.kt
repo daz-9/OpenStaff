@@ -262,6 +262,7 @@ fun SheetMusicView(
         itemsIndexed(
             items = systems,
             key = { sysIdx, sysMeasures -> "${sysIdx}_${sysMeasures.firstOrNull() ?: 0}" },
+            contentType = { _, _ -> "system" },
         ) { sysIdx, sysMeasures ->
             GrandStaffSystemRow(
                 prepared = prepared,

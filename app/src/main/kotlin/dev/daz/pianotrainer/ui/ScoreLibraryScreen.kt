@@ -146,7 +146,7 @@ fun ScoreLibraryScreen(
     var renamingFolder by remember { mutableStateOf<ScoreFolder?>(null) }
     var deletingFolder by remember { mutableStateOf<ScoreFolder?>(null) }
     var movingTarget by remember { mutableStateOf<MoveTarget?>(null) }
-    val folderBounds = remember { mutableMapOf<String, Rect>() }
+    val folderCoords = remember { mutableMapOf<String, LayoutCoordinates>() }
     var draggingScore by remember { mutableStateOf<StoredScoreEntry?>(null) }
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var hoveredFolderId by remember { mutableStateOf<String?>(null) }
@@ -548,7 +548,7 @@ fun ScoreLibraryScreen(
                                 subfolderCount = FolderTree.directSubfolderCount(folderState, folder.id),
                                 scoreCount = FolderTree.directScoreCount(folderState, folder.id, existingScoreIds),
                                 isDropTarget = hoveredFolderId == folder.id,
-                                onBoundsChanged = { rect -> folderBounds[folder.id] = rect },
+                                onCoordsChanged = { coords -> folderCoords[folder.id] = coords },
                                 onOpen = { onNavigateFolder(folder.id) },
                                 onRename = { renamingFolder = folder },
                                 onMove = { movingTarget = MoveTarget.FolderItem(folder) },
@@ -597,13 +597,13 @@ fun ScoreLibraryScreen(
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 draggingScore = entry
                                                 dragPointerRoot = origin + startOffset
-                                                hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
+                                                hoveredFolderId = folderCoords.entries.firstOrNull { (_, c) -> c.isAttached && c.boundsInRoot().contains(dragPointerRoot) }?.key
                                             },
                                             onDrag = { change, _ ->
                                                 val origin = coordsRef[0]?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
                                                 change.consume()
                                                 dragPointerRoot = origin + change.position
-                                                hoveredFolderId = folderBounds.entries.firstOrNull { (_, r) -> r.contains(dragPointerRoot) }?.key
+                                                hoveredFolderId = folderCoords.entries.firstOrNull { (_, c) -> c.isAttached && c.boundsInRoot().contains(dragPointerRoot) }?.key
                                             },
                                             onDragEnd = {
                                                 val target = hoveredFolderId
