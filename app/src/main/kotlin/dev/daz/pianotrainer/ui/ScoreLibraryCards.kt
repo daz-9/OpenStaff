@@ -15,6 +15,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -256,6 +258,7 @@ internal fun FolderCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScoreCard(
     entry: StoredScoreEntry,
@@ -362,23 +365,19 @@ internal fun ScoreCard(
             }
         }
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MetaChip(entry.timeSig)
-                MetaChip(entry.keySig)
-                MetaChip("${entry.bpm} BPM")
-                if (entry.measureCount > 0) {
-                    MetaChip(if (entry.measureCount == 1) "1 bar" else "${entry.measureCount} bars")
-                }
-                MetaChip("${entry.noteCount} notes")
+            MetaChip(entry.timeSig)
+            MetaChip(entry.keySig)
+            MetaChip("${entry.bpm} BPM")
+            if (entry.measureCount > 0) {
+                MetaChip(if (entry.measureCount == 1) "1 bar" else "${entry.measureCount} bars")
             }
+            MetaChip("${entry.noteCount} notes")
 
             if (entry.isSample) {
                 Box(
@@ -391,6 +390,8 @@ internal fun ScoreCard(
                         text = "Sample",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -458,6 +459,8 @@ internal fun MetaChip(text: String) {
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
