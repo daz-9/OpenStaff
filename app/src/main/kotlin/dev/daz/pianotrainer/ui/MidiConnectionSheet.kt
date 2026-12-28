@@ -152,8 +152,7 @@ fun MidiConnectionSheet(
             }
 
             // Active connection summary card
-            if (connectedDevice != null) {
-                val device = connectedDevice!!
+            connectedDevice?.let { device ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

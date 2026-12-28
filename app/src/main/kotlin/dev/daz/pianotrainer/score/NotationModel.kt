@@ -372,12 +372,28 @@ object NotationMapper {
     const val BASS_BOTTOM_LINE = 18   // G2
     const val BASS_TOP_LINE = 26      // A3
 
-    fun spellPitch(midiPitch: Int, sharpsFlats: Int): SpelledPitch {
+    private fun spellLetterAndAccidental(midiPitch: Int, sharpsFlats: Int): Triple<Int, Int, Int> {
         val clamped = midiPitch.coerceIn(0, 127)
         val octave = (clamped / 12) - 1
         val pc = clamped % 12
-        val map = if (sharpsFlats < 0) FLAT_MAP else SHARP_MAP
-        val (diatonicOffset, accidental) = map[pc]
+        val (diatonicOffset, accidental) = when {
+            sharpsFlats >= 6 && pc == 5 -> 2 to 1   // F -> E# (in F# major / C# major)
+            sharpsFlats >= 7 && pc == 0 -> 6 to 1   // C -> B# (in C# major)
+            sharpsFlats <= -6 && pc == 11 -> 0 to -1 // B -> Cb (in Gb major / Cb major)
+            sharpsFlats <= -7 && pc == 4 -> 3 to -1  // E -> Fb (in Cb major)
+            sharpsFlats < 0 -> FLAT_MAP[pc]
+            else -> SHARP_MAP[pc]
+        }
+        val adjOctave = when {
+            sharpsFlats >= 7 && pc == 0 -> octave - 1  // B# sits in the previous octave
+            sharpsFlats <= -6 && pc == 11 -> octave + 1 // Cb sits in the next octave
+            else -> octave
+        }
+        return Triple(adjOctave, diatonicOffset, accidental)
+    }
+
+    fun spellPitch(midiPitch: Int, sharpsFlats: Int): SpelledPitch {
+        val (octave, diatonicOffset, accidental) = spellLetterAndAccidental(midiPitch, sharpsFlats)
         val diatonicIndex = octave * 7 + diatonicOffset
         val keyAccidental = keySignatureAccidental(diatonicOffset, sharpsFlats)
         return SpelledPitch(
@@ -390,14 +406,11 @@ object NotationMapper {
     private val LETTERS = arrayOf("C", "D", "E", "F", "G", "A", "B")
 
     /**
-     * Formats a MIDI pitch using the active key signature (flats in flat keys, sharps in sharp keys).
+     * Formats a MIDI pitch using the active key signature (flats in flat keys, sharps in sharp keys,
+     * plus proper enharmonic spellings like E#, B#, Cb, Fb in 6/7-accidental keys).
      */
     fun formatNoteName(midiPitch: Int, sharpsFlats: Int): String {
-        val clamped = midiPitch.coerceIn(0, 127)
-        val octave = (clamped / 12) - 1
-        val pc = clamped % 12
-        val map = if (sharpsFlats < 0) FLAT_MAP else SHARP_MAP
-        val (diatonicOffset, accidental) = map[pc]
+        val (octave, diatonicOffset, accidental) = spellLetterAndAccidental(midiPitch, sharpsFlats)
         val accSymbol = when {
             accidental > 0 -> "#"
             accidental < 0 -> "b"

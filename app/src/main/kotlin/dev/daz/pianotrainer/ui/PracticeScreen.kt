@@ -334,8 +334,7 @@ fun PracticeScreen(
             if (canSendMidi) midiManager.sendAllNotesOff()
             return@LaunchedEffect
         }
-        val steps = engine.steps()
-        if (steps.isEmpty()) return@LaunchedEffect
+        if (engine.steps().isEmpty()) return@LaunchedEffect
         rhythmTracker.reset()
         rhythmSummary = RhythmSummary()
         val usePianoOut = synthAudioEnabled && sendToPiano && canSendMidi
@@ -344,9 +343,10 @@ fun PracticeScreen(
         var soundingPitches = emptySet<Int>()
         try {
             while (tempoMode && isTempoPlaying) {
+                val liveSteps = engine.steps()
                 val idx = engine.snapshot().stepIndex
-                val curStep = steps.getOrNull(idx) ?: break
-                val nextStep = steps.getOrNull(idx + 1)
+                val curStep = liveSteps.getOrNull(idx) ?: break
+                val nextStep = liveSteps.getOrNull(idx + 1)
                 expectedStepAtMs = System.currentTimeMillis()
                 if (synthAudioEnabled) {
                     if (usePianoOut) {

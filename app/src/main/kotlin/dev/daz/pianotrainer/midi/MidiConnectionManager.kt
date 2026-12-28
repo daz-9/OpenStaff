@@ -92,6 +92,7 @@ class MidiConnectionManager(context: Context) {
     private var activeDeviceInfoId: Int? = null
     private var lastBleAddress: String? = null
     private var userRequestedDisconnect = false
+    private var connectionGeneration = 0
     private var reconnectJob: Job? = null
     private var scanStopJob: Job? = null
     private var callbackRegistered = false
@@ -156,7 +157,7 @@ class MidiConnectionManager(context: Context) {
 
     private val deviceCallback = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(device: MidiDeviceInfo) {
-            if (device.type == MidiDeviceInfo.TYPE_USB && _connectedDevice.value == null) {
+            if (device.type == MidiDeviceInfo.TYPE_USB && device.outputPortCount > 0 && _connectedDevice.value == null) {
                 openMidiDeviceInfo(device)
             }
         }
@@ -324,6 +325,11 @@ class MidiConnectionManager(context: Context) {
 
     @SuppressLint("MissingPermission")
     fun connectBleDevice(address: String) {
+        connectBleDeviceInternal(address, cancelReconnect = true)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun connectBleDeviceInternal(address: String, cancelReconnect: Boolean) {
         val mm = midiManager ?: return
         if (!hasBluetoothConnectPermission()) {
             _statusMessage.value = "Bluetooth Connect permission required"
@@ -337,9 +343,13 @@ class MidiConnectionManager(context: Context) {
         }
 
         stopBleScan()
-        reconnectJob?.cancel()
+        if (cancelReconnect) {
+            reconnectJob?.cancel()
+            reconnectJob = null
+        }
         userRequestedDisconnect = false
         closeActiveDevice()
+        val generation = ++connectionGeneration
 
         val name = safeDeviceName(btDevice)
         _statusMessage.value = "Connecting to $name…"
@@ -349,7 +359,13 @@ class MidiConnectionManager(context: Context) {
             btDevice,
             { midiDevice ->
                 if (midiDevice == null) {
-                    _statusMessage.value = "Failed to open $name"
+                    if (generation == connectionGeneration) {
+                        _statusMessage.value = "Failed to open $name"
+                    }
+                    return@openBluetoothDevice
+                }
+                if (generation != connectionGeneration) {
+                    runCatching { midiDevice.close() }
                     return@openBluetoothDevice
                 }
                 attachMidiDevice(
@@ -374,15 +390,24 @@ class MidiConnectionManager(context: Context) {
             else -> MidiTransport.OTHER
         }
 
+        reconnectJob?.cancel()
+        reconnectJob = null
         userRequestedDisconnect = false
         closeActiveDevice()
+        val generation = ++connectionGeneration
         _statusMessage.value = "Connecting to $name…"
 
         mm.openDevice(
             info,
             { midiDevice ->
                 if (midiDevice == null) {
-                    _statusMessage.value = "Failed to open $name"
+                    if (generation == connectionGeneration) {
+                        _statusMessage.value = "Failed to open $name"
+                    }
+                    return@openDevice
+                }
+                if (generation != connectionGeneration) {
+                    runCatching { midiDevice.close() }
                     return@openDevice
                 }
                 attachMidiDevice(
@@ -477,6 +502,7 @@ class MidiConnectionManager(context: Context) {
     }
 
     private fun closeActiveDevice() {
+        connectionGeneration++
         runCatching { activeOutputPort?.disconnect(midiReceiver) }
         runCatching { activeOutputPort?.close() }
         runCatching { activeInputPort?.close() }
@@ -500,7 +526,7 @@ class MidiConnectionManager(context: Context) {
                 _statusMessage.value = "Reconnecting (attempt $attempt/3)…"
                 delay(attempt * 1500L)
                 if (userRequestedDisconnect || _connectedDevice.value != null) return@launch
-                connectBleDevice(address)
+                connectBleDeviceInternal(address, cancelReconnect = false)
                 delay(2500L)
             }
         }

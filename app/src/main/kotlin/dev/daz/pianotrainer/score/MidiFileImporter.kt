@@ -210,7 +210,6 @@ object MidiFileImporter {
         for (p in pedalMarkings.sortedBy { it.tick }) {
             val prev = cleanPedals.lastOrNull()
             if (prev != null && prev.isDown == p.isDown) continue
-            if (prev != null && prev.tick == p.tick && p.isDown == prev.isDown) continue
             cleanPedals.add(p)
         }
 

@@ -301,4 +301,39 @@ class NotationModelTest {
         val cluster = NotationMapper.computeChordNoteheadOffsets(listOf(28, 29, 30), stemUp = true)
         assertEquals(mapOf(29 to 1f), cluster)
     }
+
+    @Test
+    fun spellsEnharmonicsInSixAndSevenAccidentalKeys() {
+        // F# major (6#): MIDI 65 (F4) is spelled E#4 with key-signature sharp suppressed.
+        val eSharpInFSharp = NotationMapper.spellPitch(65, sharpsFlats = 6)
+        assertEquals(30, eSharpInFSharp.diatonicIndex) // E4 = 4*7 + 2
+        assertEquals(1, eSharpInFSharp.accidental)
+        assertFalse(eSharpInFSharp.showAccidental)
+        assertEquals("E#4", NotationMapper.formatNoteName(65, sharpsFlats = 6))
+
+        // C# major (7#): MIDI 60 (C4) is spelled B#3 (octave adjusted down) with key-signature sharp suppressed.
+        val bSharpInCSharp = NotationMapper.spellPitch(60, sharpsFlats = 7)
+        assertEquals(27, bSharpInCSharp.diatonicIndex) // B3 = 3*7 + 6
+        assertEquals(1, bSharpInCSharp.accidental)
+        assertFalse(bSharpInCSharp.showAccidental)
+        assertEquals("B#3", NotationMapper.formatNoteName(60, sharpsFlats = 7))
+
+        // Gb major (-6): MIDI 59 (B3) is spelled Cb4 (octave adjusted up) with key-signature flat suppressed.
+        val cFlatInGb = NotationMapper.spellPitch(59, sharpsFlats = -6)
+        assertEquals(28, cFlatInGb.diatonicIndex) // C4 = 4*7 + 0
+        assertEquals(-1, cFlatInGb.accidental)
+        assertFalse(cFlatInGb.showAccidental)
+        assertEquals("Cb4", NotationMapper.formatNoteName(59, sharpsFlats = -6))
+
+        // Cb major (-7): MIDI 64 (E4) is spelled Fb4 with key-signature flat suppressed.
+        val fFlatInCb = NotationMapper.spellPitch(64, sharpsFlats = -7)
+        assertEquals(31, fFlatInCb.diatonicIndex) // F4 = 4*7 + 3
+        assertEquals(-1, fFlatInCb.accidental)
+        assertFalse(fFlatInCb.showAccidental)
+        assertEquals("Fb4", NotationMapper.formatNoteName(64, sharpsFlats = -7))
+
+        // Ordinary keys still use standard sharp/flat spellings.
+        assertEquals("F#4", NotationMapper.formatNoteName(66, sharpsFlats = 1))
+        assertEquals("Bb3", NotationMapper.formatNoteName(58, sharpsFlats = -1))
+    }
 }

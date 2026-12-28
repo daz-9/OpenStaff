@@ -265,8 +265,7 @@ fun RecordingsSheet(
                 )
             }
 
-            if (previewRecording != null) {
-                val activeRec = previewRecording!!
+            previewRecording?.let { activeRec ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()

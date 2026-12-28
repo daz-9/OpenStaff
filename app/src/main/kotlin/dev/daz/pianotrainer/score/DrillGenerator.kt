@@ -92,10 +92,14 @@ object DrillGenerator {
         }
 
         val totalTicks = steps.size * stepDurTicks
-        val keySf = if (config.mode.isMinor) {
-            MAJOR_KEY_SF[(rootPc + 3) % 12]
-        } else {
-            MAJOR_KEY_SF[rootPc]
+        val keySf = when (config.mode) {
+            DrillMode.DORIAN -> MAJOR_KEY_SF[(rootPc + 10) % 12]      // e.g. D Dorian -> C major (0)
+            DrillMode.MIXOLYDIAN -> MAJOR_KEY_SF[(rootPc + 5) % 12]   // e.g. G Mixolydian -> C major (0)
+            else -> if (config.mode.isMinor) {
+                MAJOR_KEY_SF[(rootPc + 3) % 12]
+            } else {
+                MAJOR_KEY_SF[rootPc]
+            }
         }
 
         return Score(

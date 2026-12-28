@@ -47,6 +47,22 @@ class DrillGeneratorTest {
         )
         assertEquals(15, dorian.parts[0].noteCount)
         assertEquals(62, dorian.parts[0].notes.first().pitch) // D4
+        assertEquals(0, dorian.initialKeySignature.sharpsFlats) // D Dorian shares C major key signature
+
+        val mixolydian = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 7, mode = DrillMode.MIXOLYDIAN, pattern = DrillPattern.SCALE, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(0, mixolydian.initialKeySignature.sharpsFlats) // G Mixolydian shares C major key signature
+
+        val eDorian = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 4, mode = DrillMode.DORIAN, pattern = DrillPattern.SCALE, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(2, eDorian.initialKeySignature.sharpsFlats) // E Dorian shares D major key signature (2#)
+
+        val fMixolydian = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 5, mode = DrillMode.MIXOLYDIAN, pattern = DrillPattern.SCALE, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(-2, fMixolydian.initialKeySignature.sharpsFlats) // F Mixolydian shares Bb major key signature (2b)
     }
 
     @Test
