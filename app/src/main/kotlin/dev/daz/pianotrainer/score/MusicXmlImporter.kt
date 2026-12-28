@@ -263,8 +263,11 @@ object MusicXmlImporter {
                                         ?: (if (parts.size > 1) partIdx + 1 else if (midiPitch < 60) 2 else 1)
                                     val voiceNum = textOfFirst(child, "voice")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
                                     val fingering = extractFingering(child)
-                                    val tieStart = childElements(child, "tie").any { it.getAttribute("type") == "start" }
-                                    val tieStop = childElements(child, "tie").any { it.getAttribute("type") == "stop" }
+                                    val notationsEls = childElements(child, "notations")
+                                    val tieStart = childElements(child, "tie").any { it.getAttribute("type") == "start" } ||
+                                        notationsEls.any { n -> childElements(n, "tied").any { it.getAttribute("type") == "start" } }
+                                    val tieStop = childElements(child, "tie").any { it.getAttribute("type") == "stop" } ||
+                                        notationsEls.any { n -> childElements(n, "tied").any { it.getAttribute("type") == "stop" } }
                                     val (slurStart, slurEnd) = extractSlurFlags(child)
                                     val (staccato, accent, fermata) = extractArticulations(child)
                                     val (trill, mordent) = extractOrnaments(child)

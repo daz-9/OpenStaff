@@ -39,6 +39,7 @@ data class DrillConfig(
  */
 object DrillGenerator {
     val ROOT_NAMES = arrayOf("C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
+    private val SHARP_ROOT_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     private val MAJOR_KEY_SF = intArrayOf(0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5)
     private const val TPQ = 480
 
@@ -102,8 +103,9 @@ object DrillGenerator {
             }
         }
 
+        val displayRoot = if (keySf > 0) SHARP_ROOT_NAMES[rootPc] else ROOT_NAMES[rootPc]
         return Score(
-            title = "${config.rootName} ${config.mode.label} · ${config.pattern.label}",
+            title = "$displayRoot ${config.mode.label} · ${config.pattern.label}",
             smfFormat = 1,
             ticksPerQuarter = TPQ,
             parts = parts,

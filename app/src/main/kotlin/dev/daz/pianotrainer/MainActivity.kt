@@ -439,7 +439,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                             ) {
-                                PracticeScreen(
+                                androidx.compose.runtime.key(scoreId) {
+                                    PracticeScreen(
                                     scoreId = scoreId,
                                     score = scoreObj,
                                     initialPrefs = initialPrefs,
@@ -472,6 +473,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenMidiSheet = { showMidiSheet = true },
                                     onOpenGlobalSettings = { showGlobalSettings = true },
                                 )
+                                }
                             }
                         }
                     }

@@ -44,7 +44,7 @@ object PracticeCoach {
         summary: TroubleSpotsSummary,
         keySignature: KeySigChange,
     ): CoachReport {
-        if (summary.totalMisses == 0 && summary.transitions.isEmpty()) {
+        if (summary.totalMisses == 0 && summary.transitions.isEmpty() && summary.chordIssues.isEmpty()) {
             return CoachReport(diagnoses = emptyList(), prescription = null)
         }
 

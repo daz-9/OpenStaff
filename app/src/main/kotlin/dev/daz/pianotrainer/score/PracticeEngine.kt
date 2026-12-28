@@ -243,10 +243,17 @@ class PracticeEngine(
         val hasManualLoop = loopStartMeasure != null && loopEndMeasure != null
 
         // Written repeat barline (:|) jump back to matching |: (or start) once, when no manual loop is active.
+        // Scan any skipped rest/empty-hand bars between curStep and nextStep so repeatEnd isn't missed.
         if (!hasManualLoop && (nextStep == null || nextStep.measureNumber != curStep.measureNumber)) {
-            val endBar = curStep.measureNumber
-            val targetBar = repeatTargetByEndMeasure[endBar]
-            if (targetBar != null && endBar !in completedRepeats) {
+            val endBar = repeatTargetByEndMeasure.keys
+                .filter { bar ->
+                    bar >= curStep.measureNumber &&
+                        (nextStep == null || bar < nextStep.measureNumber) &&
+                        bar !in completedRepeats
+                }
+                .minOrNull()
+            val targetBar = endBar?.let { repeatTargetByEndMeasure[it] }
+            if (endBar != null && targetBar != null) {
                 completedRepeats.add(endBar)
                 val jumpIdx = activeSteps.indexOfFirst { it.measureNumber >= targetBar }
                 if (jumpIdx >= 0) {

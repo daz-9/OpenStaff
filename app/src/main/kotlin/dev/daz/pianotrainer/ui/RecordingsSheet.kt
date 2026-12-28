@@ -195,7 +195,7 @@ fun RecordingsSheet(
         }
         val usePianoOut = sendPreviewToPiano && canSendToPiano
         if (!usePianoOut) synth.start()
-        var prevHeld = emptyMap<Int, Int>()
+        var prevHeld = emptyMap<Int, dev.daz.pianotrainer.score.NoteEvent>()
         val startWall = System.currentTimeMillis()
         try {
             while (previewRecording?.id == rec.id) {
@@ -203,17 +203,20 @@ fun RecordingsSheet(
                 if (elapsedMs > totalMs + 150.0) break
                 val held = allNotes
                     .filter { elapsedMs >= it.startMs && elapsedMs < it.endMs }
-                    .associate { it.pitch to it.velocity }
-                for (pitch in prevHeld.keys - held.keys) {
-                    if (usePianoOut) onSendNoteOff(pitch) else synth.noteOff(pitch)
+                    .associateBy { it.pitch }
+                for (pitch in prevHeld.keys) {
+                    val cur = held[pitch]
+                    if (cur == null || cur !== prevHeld[pitch]) {
+                        if (usePianoOut) onSendNoteOff(pitch) else synth.noteOff(pitch)
+                    }
                 }
-                for ((pitch, vel) in held) {
-                    if (pitch !in prevHeld) {
-                        if (usePianoOut) onSendNoteOn(pitch, vel) else synth.noteOn(pitch, vel)
+                for ((pitch, note) in held) {
+                    if (prevHeld[pitch] !== note) {
+                        if (usePianoOut) onSendNoteOn(pitch, note.velocity) else synth.noteOn(pitch, note.velocity)
                     }
                 }
                 prevHeld = held
-                previewActiveNotes = held
+                previewActiveNotes = held.mapValues { it.value.velocity }
                 previewProgress = (elapsedMs / totalMs).toFloat().coerceIn(0f, 1f)
                 previewElapsedSec = (elapsedMs / 1000.0).toInt()
                 delay(16L)

@@ -295,4 +295,32 @@ class MusicXmlImporterTest {
         assertEquals(HandAssignment.LEFT, score.parts[1].defaultHand)
         assertEquals(48, score.parts[1].notes[0].pitch)
     }
+
+    @Test
+    fun parsesNotationsTiedFallbackWhenTieElementIsAbsent() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+              <part id="P1">
+                <measure number="1">
+                  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+                  <note>
+                    <pitch><step>C</step><octave>4</octave></pitch>
+                    <duration>2</duration><staff>1</staff>
+                    <notations><tied type="start"/></notations>
+                  </note>
+                  <note>
+                    <pitch><step>C</step><octave>4</octave></pitch>
+                    <duration>2</duration><staff>1</staff>
+                    <notations><tied type="stop"/></notations>
+                  </note>
+                </measure>
+              </part>
+            </score-partwise>
+        """.trimIndent()
+        val score = MusicXmlImporter.import(xml.toByteArray(Charsets.UTF_8), isCompressedMxl = false)
+        assertEquals(1, score.parts[0].notes.size)
+        assertEquals(true, score.parts[0].notes[0].tieStart)
+    }
 }

@@ -22,6 +22,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +96,7 @@ class MidiConnectionManager(context: Context) {
     private var userRequestedDisconnect = false
     private var connectionGeneration = 0
     private var reconnectJob: Job? = null
+    private var activeConnectResult: CompletableDeferred<Boolean>? = null
     private var scanStopJob: Job? = null
     private var callbackRegistered = false
 
@@ -333,17 +335,18 @@ class MidiConnectionManager(context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    private fun connectBleDeviceInternal(address: String, cancelReconnect: Boolean) {
-        val mm = midiManager ?: return
+    private fun connectBleDeviceInternal(address: String, cancelReconnect: Boolean): CompletableDeferred<Boolean> {
+        val result = CompletableDeferred<Boolean>()
+        val mm = midiManager ?: return result.apply { complete(false) }
         if (!hasBluetoothConnectPermission()) {
             _statusMessage.value = "Bluetooth Connect permission required"
-            return
+            return result.apply { complete(false) }
         }
         val btDevice = bleDevicesByAddress[address] ?: run {
             runCatching { bluetoothAdapter?.getRemoteDevice(address) }.getOrNull()
         } ?: run {
             _statusMessage.value = "Device not found: $address"
-            return
+            return result.apply { complete(false) }
         }
 
         stopBleScan()
@@ -354,6 +357,7 @@ class MidiConnectionManager(context: Context) {
         userRequestedDisconnect = false
         closeActiveDevice()
         val generation = ++connectionGeneration
+        activeConnectResult = result
 
         val name = safeDeviceName(btDevice)
         _statusMessage.value = "Connecting to $name…"
@@ -366,10 +370,12 @@ class MidiConnectionManager(context: Context) {
                     if (generation == connectionGeneration) {
                         _statusMessage.value = "Failed to open $name"
                     }
+                    result.complete(false)
                     return@openBluetoothDevice
                 }
                 if (generation != connectionGeneration) {
                     runCatching { midiDevice.close() }
+                    result.complete(false)
                     return@openBluetoothDevice
                 }
                 attachMidiDevice(
@@ -378,9 +384,11 @@ class MidiConnectionManager(context: Context) {
                     name = name,
                     transport = MidiTransport.BLE,
                 )
+                result.complete(_connectedDevice.value != null)
             },
             mainHandler,
         )
+        return result
     }
 
     fun openMidiDeviceInfo(info: MidiDeviceInfo) {
@@ -507,6 +515,8 @@ class MidiConnectionManager(context: Context) {
 
     private fun closeActiveDevice() {
         connectionGeneration++
+        activeConnectResult?.complete(false)
+        activeConnectResult = null
         runCatching { activeOutputPort?.disconnect(midiReceiver) }
         runCatching { activeOutputPort?.close() }
         runCatching { activeInputPort?.close() }
@@ -533,8 +543,8 @@ class MidiConnectionManager(context: Context) {
                 _statusMessage.value = "Reconnecting (attempt $attempt/3)…"
                 delay(attempt * 1500L)
                 if (userRequestedDisconnect || _connectedDevice.value != null) return@launch
-                connectBleDeviceInternal(address, cancelReconnect = false)
-                delay(2500L)
+                val connected = connectBleDeviceInternal(address, cancelReconnect = false).await()
+                if (connected) return@launch
             }
         }
     }

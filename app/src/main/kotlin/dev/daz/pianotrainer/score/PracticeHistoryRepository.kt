@@ -35,6 +35,7 @@ class PracticeHistoryRepository(context: Context) {
                     chordSpreadSamples = obj.optInt("chordSpreadSamples", 0),
                     handSyncTotalMs = obj.optLong("handSyncTotalMs", 0L),
                     handSyncSamples = obj.optInt("handSyncSamples", 0),
+                    chords = readChords(obj.optJSONArray("chords")),
                 )
             }
         }
@@ -79,6 +80,21 @@ class PracticeHistoryRepository(context: Context) {
                                     .put("misses", v.misses)
                                     .put("totalMs", v.totalMs)
                                     .put("samples", v.timedSamples),
+                            )
+                        }
+                    },
+                )
+                .put(
+                    "chords",
+                    JSONArray().apply {
+                        for (c in snap.chords) {
+                            put(
+                                JSONObject()
+                                    .put("measure", c.measureNumber)
+                                    .put("pitches", JSONArray(c.pitches))
+                                    .put("misses", c.misses)
+                                    .put("totalMs", c.totalMs)
+                                    .put("samples", c.timedSamples),
                             )
                         }
                     },
@@ -144,6 +160,29 @@ class PracticeHistoryRepository(context: Context) {
                 misses = o.optInt("misses"),
                 totalMs = o.optLong("totalMs"),
                 timedSamples = o.optInt("samples"),
+            )
+        }
+        return out
+    }
+
+    private fun readChords(arr: JSONArray?): List<PracticeInsightsTracker.PersistedChord> {
+        val out = ArrayList<PracticeInsightsTracker.PersistedChord>()
+        if (arr == null) return out
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val pitchesArr = o.optJSONArray("pitches") ?: continue
+            val pitches = ArrayList<Int>(pitchesArr.length())
+            for (j in 0 until pitchesArr.length()) {
+                pitches.add(pitchesArr.optInt(j))
+            }
+            out.add(
+                PracticeInsightsTracker.PersistedChord(
+                    measureNumber = o.optInt("measure"),
+                    pitches = pitches,
+                    misses = o.optInt("misses"),
+                    totalMs = o.optLong("totalMs"),
+                    timedSamples = o.optInt("samples"),
+                ),
             )
         }
         return out

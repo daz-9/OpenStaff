@@ -322,4 +322,27 @@ class PracticeEngineTest {
         assertEquals(null, engine.loopEndMeasure)
         assertEquals(4, engine.steps().size)
     }
+
+    @Test
+    fun repeatEndTriggersEvenWhenClosingBarHasNoActiveSteps() {
+        val steps = listOf(
+            PracticeStep(0, 0L, 1, 0.0, listOf(makeNote(60, HandAssignment.RIGHT, 0L))),
+            PracticeStep(1, 3840L, 3, 0.0, listOf(makeNote(64, HandAssignment.RIGHT, 3840L))),
+        )
+        val base = buildPreparedScore()
+        val score = base.score.copy(
+            repeatInfos = listOf(
+                MeasureRepeatInfo(measureNumber = 1, repeatStart = true),
+                MeasureRepeatInfo(measureNumber = 2, repeatEnd = true),
+            ),
+        )
+        val engine = PracticeEngine(base.copy(score = score, steps = steps))
+        // Completing bar 1 jumps to bar 3, crossing empty bar 2 (which has repeatEnd) -> repeats to bar 1!
+        val afterFirstPass = engine.onNoteOn(60)
+        assertEquals(1, afterFirstPass.currentMeasure)
+        engine.onNoteOff(60)
+        // Second pass crosses bar 2 again (already completed) -> advances to bar 3.
+        val afterSecondPass = engine.onNoteOn(60)
+        assertEquals(3, afterSecondPass.currentMeasure)
+    }
 }

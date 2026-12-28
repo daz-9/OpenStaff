@@ -193,6 +193,14 @@ fun ScoreLibraryScreen(
         }
     }
 
+    val allCountHere = remember(scores, folderState, currentFolderId, normalizedQuery) {
+        scores.count { entry ->
+            val inCurrentFolder = normalizedQuery.isNotEmpty() || FolderTree.folderOfScore(folderState, entry.id) == currentFolderId
+            val passesQuery = normalizedQuery.isEmpty() || normalizedQuery in entry.title.lowercase()
+            inCurrentFolder && passesQuery
+        }
+    }
+
     val scoresHere = remember(scores, folderState, currentFolderId, filterImportedOnly, normalizedQuery, sortOption) {
         val filtered = scores.filter { entry ->
             val inCurrentFolder = normalizedQuery.isNotEmpty() || FolderTree.folderOfScore(folderState, entry.id) == currentFolderId
@@ -392,7 +400,7 @@ fun ScoreLibraryScreen(
                             selected = !filterImportedOnly,
                             onClick = { filterImportedOnly = false },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                            label = { Text("All (${scoresHere.size})") },
+                            label = { Text("All ($allCountHere)") },
                         )
                         SegmentedButton(
                             selected = filterImportedOnly,

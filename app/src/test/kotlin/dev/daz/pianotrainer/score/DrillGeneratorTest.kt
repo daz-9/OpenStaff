@@ -90,5 +90,12 @@ class DrillGeneratorTest {
             DrillConfig(rootPitchClass = 0, mode = DrillMode.BLUES, pattern = DrillPattern.ARPEGGIO, octaves = 1, hands = DrillHands.RIGHT),
         )
         assertEquals(listOf(60, 63, 67, 72, 67, 63, 60), bluesArp.parts[0].notes.map { it.pitch })
+
+        // Sharp key signatures use sharp root names so title matches key signature (e.g. D# not Eb for 6#).
+        val ebMinor = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 3, mode = DrillMode.NATURAL_MINOR, pattern = DrillPattern.SCALE, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(6, ebMinor.initialKeySignature.sharpsFlats)
+        assertTrue(ebMinor.title.startsWith("D# "))
     }
 }

@@ -103,6 +103,14 @@ class PracticeInsightsTracker(
         val timedSamples: Int,
     )
 
+    data class PersistedChord(
+        val measureNumber: Int,
+        val pitches: List<Int>,
+        val misses: Int,
+        val totalMs: Long,
+        val timedSamples: Int,
+    )
+
     data class PersistedInsights(
         val totalStepsCompleted: Int,
         val totalMisses: Int,
@@ -114,6 +122,7 @@ class PracticeInsightsTracker(
         val chordSpreadSamples: Int = 0,
         val handSyncTotalMs: Long = 0L,
         val handSyncSamples: Int = 0,
+        val chords: List<PersistedChord> = emptyList(),
     )
 
     fun exportState(): PersistedInsights = PersistedInsights(
@@ -129,6 +138,15 @@ class PracticeInsightsTracker(
         chordSpreadSamples = chordSpreadSamples,
         handSyncTotalMs = handSyncTotalMs,
         handSyncSamples = handSyncSamples,
+        chords = chords.values.map { cs ->
+            PersistedChord(
+                measureNumber = cs.measureNumber,
+                pitches = cs.pitches.toList(),
+                misses = cs.misses,
+                totalMs = cs.totalMs,
+                timedSamples = cs.timedSamples,
+            )
+        },
     )
 
     fun importState(
@@ -142,6 +160,7 @@ class PracticeInsightsTracker(
         chordSpreadSamples: Int = 0,
         handSyncTotalMs: Long = 0L,
         handSyncSamples: Int = 0,
+        chords: List<PersistedChord> = emptyList(),
     ) {
         this.totalStepsCompleted = totalSteps
         this.totalMisses = totalMisses
@@ -156,6 +175,17 @@ class PracticeInsightsTracker(
         this.transitions.clear()
         for ((k, v) in transitions) {
             this.transitions[k] = TransitionStats(v.misses, v.totalMs, v.timedSamples)
+        }
+        this.chords.clear()
+        for (c in chords) {
+            val pitchSet = c.pitches.toSet()
+            this.chords[c.measureNumber to pitchSet] = ChordStats(
+                measureNumber = c.measureNumber,
+                pitches = pitchSet,
+                misses = c.misses,
+                totalMs = c.totalMs,
+                timedSamples = c.timedSamples,
+            )
         }
     }
 
