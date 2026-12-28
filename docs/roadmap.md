@@ -6,7 +6,7 @@ Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on *
 
 ---
 
-## Implemented Features (through `v0.9.4`)
+## Implemented Features (through `v0.9.5`)
 
 ### MIDI Transport, Input & Hardware
 - **BLE-MIDI & USB MIDI** (`MidiConnectionManager`) — in-app BLE-MIDI scanner/connector with auto-reconnect, USB MIDI hot-plug, Running Status, Note-On velocity `0` as Note-Off, CC 64 sustain pedal, system real-time filtering, raw MIDI debug log, and `fullUser` + `configChanges` orientation handling so rotating between landscape and portrait never drops BLE.
