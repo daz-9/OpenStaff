@@ -639,10 +639,10 @@ object NotationMapper {
 
         var tick = 0L
         var number = 1
-        while (tick <= total) {
+        while (tick < total) {
             val ts = timeSigs.lastOrNull { it.tick <= tick } ?: timeSigs.first()
             val length = ((tpq.toLong() * 4L * ts.numerator.toLong()) / ts.denominator.coerceAtLeast(1).toLong())
-                .coerceAtLeast(tpq.toLong())
+                .coerceAtLeast(1L)
             result.add(MeasureInfo(number = number, startTick = tick, lengthTicks = length, timeSig = ts))
             tick += length
             number++

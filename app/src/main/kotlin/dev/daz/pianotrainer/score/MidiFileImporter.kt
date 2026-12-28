@@ -161,6 +161,7 @@ object MidiFileImporter {
         }
 
         val tempoChanges = TempoMap.build(rawTempos, tpq)
+        val nonPercussionTrackCount = rawTracks.count { !(it.channels.isNotEmpty() && it.channels.all { ch -> ch == 9 }) }
         val parts = rawTracks.map { raw ->
             val isPercussion = raw.channels.isNotEmpty() && raw.channels.all { it == 9 }
             val noteEvents = raw.notes.map { n ->
@@ -182,7 +183,7 @@ object MidiFileImporter {
                 name = raw.name,
                 isPercussion = isPercussion,
                 averagePitch = avgPitch,
-                partCount = rawTracks.size,
+                partCount = nonPercussionTrackCount,
             )
             ScorePart(
                 trackIndex = raw.trackIndex,

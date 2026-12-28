@@ -57,6 +57,7 @@ class MidiConnectionManager(context: Context) {
         get() = bluetoothManager?.adapter
 
     private val parser = MidiMessageParser()
+    private val parserLock = Any()
 
     private val _isScanning = MutableStateFlow(false)
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -106,7 +107,7 @@ class MidiConnectionManager(context: Context) {
                     append("%02X".format(msg[i].toInt() and 0xFF))
                 }
             }
-            val parsed = parser.parse(msg, offset, count, timestamp)
+            val parsed = synchronized(parserLock) { parser.parse(msg, offset, count, timestamp) }
             if (parsed.isEmpty()) {
                 // Skip flooding UI with Active Sensing (0xFE) / Clock (0xF8) alone.
                 val onlyRealtime = (offset until (offset + count)).all {
@@ -436,7 +437,7 @@ class MidiConnectionManager(context: Context) {
             _statusMessage.value = "$name has no readable MIDI output port"
             return
         }
-        parser.reset()
+        synchronized(parserLock) { parser.reset() }
         port.connect(midiReceiver)
         activeMidiDevice = midiDevice
         activeOutputPort = port
@@ -515,10 +516,13 @@ class MidiConnectionManager(context: Context) {
         activeMidiDevice = null
         activeDeviceInfoId = null
         _canSendMidi.value = false
-        parser.reset()
+        synchronized(parserLock) { parser.reset() }
         _connectedDevice.value = null
         _activeNotes.value = emptyMap()
         _sustainPedal.value = 0
+        _discoveredBleDevices.update { list ->
+            if (list.any { it.isConnected }) list.map { it.copy(isConnected = false) } else list
+        }
     }
 
     private fun scheduleBleReconnect(address: String) {

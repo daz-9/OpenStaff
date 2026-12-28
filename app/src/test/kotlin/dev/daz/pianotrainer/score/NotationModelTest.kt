@@ -336,4 +336,11 @@ class NotationModelTest {
         assertEquals("F#4", NotationMapper.formatNoteName(66, sharpsFlats = 1))
         assertEquals("Bb3", NotationMapper.formatNoteName(58, sharpsFlats = -1))
     }
+
+    @Test
+    fun buildMeasuresDoesNotAppendTrailingEmptyBarOnExactBoundary() {
+        val ode = SampleScoreFactory.buildOdeToJoy()
+        val prepared = NotationMapper.prepare(ode)
+        assertEquals(4, prepared.measures.size)
+    }
 }

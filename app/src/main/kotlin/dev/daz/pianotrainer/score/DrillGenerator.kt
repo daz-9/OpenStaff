@@ -128,10 +128,12 @@ object DrillGenerator {
     }
 
     private fun buildArpeggioSteps(intervals: IntArray, octaves: Int): List<List<Int>> {
-        val chord = if (intervals.size >= 5) {
-            intArrayOf(intervals[0], intervals[2], intervals[4])
-        } else {
-            intArrayOf(0, 4, 7)
+        val chord = when {
+            // Pentatonic (5 notes) and Blues (6 notes) don't stack diatonic thirds cleanly at indices 0,2,4.
+            intervals.size == 5 -> intArrayOf(0, 4, 7)
+            intervals.size == 6 -> intArrayOf(0, 3, 7)
+            intervals.size >= 7 -> intArrayOf(intervals[0], intervals[2], intervals[4])
+            else -> intArrayOf(0, 4, 7)
         }
         val up = mutableListOf<Int>()
         for (oct in 0 until octaves) {

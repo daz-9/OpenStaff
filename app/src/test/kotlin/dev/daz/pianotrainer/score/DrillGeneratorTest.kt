@@ -79,5 +79,16 @@ class DrillGeneratorTest {
         assertEquals(2, triads.parts.size)
         assertEquals(24, triads.parts[0].noteCount) // 8 diatonic triads * 3 notes
         assertEquals(24, triads.parts[1].noteCount)
+
+        // Pentatonic arpeggio uses major triad (C-E-G), Blues arpeggio uses minor triad (C-Eb-G).
+        val pentArp = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 0, mode = DrillMode.PENTATONIC, pattern = DrillPattern.ARPEGGIO, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(listOf(60, 64, 67, 72, 67, 64, 60), pentArp.parts[0].notes.map { it.pitch })
+
+        val bluesArp = DrillGenerator.build(
+            DrillConfig(rootPitchClass = 0, mode = DrillMode.BLUES, pattern = DrillPattern.ARPEGGIO, octaves = 1, hands = DrillHands.RIGHT),
+        )
+        assertEquals(listOf(60, 63, 67, 72, 67, 63, 60), bluesArp.parts[0].notes.map { it.pitch })
     }
 }

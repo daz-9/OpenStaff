@@ -151,7 +151,7 @@ class SimplePianoSynth(
                 duckGain = 1.0f
                 engine.clear()
                 effect.reset()
-                runCatching { audioTrack?.flush() }
+                flushAudioTrack()
                 onAudioFocusLost?.invoke()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
@@ -302,12 +302,27 @@ class SimplePianoSynth(
     }
 
     /**
+     * Flushes queued PCM frames immediately. Per Android's AudioTrack contract, flush() is a
+     * no-op while in PLAYSTATE_PLAYING, so we pause -> flush -> resume when still running.
+     */
+    private fun flushAudioTrack() {
+        val track = audioTrack ?: return
+        runCatching {
+            if (track.state == AudioTrack.STATE_INITIALIZED) {
+                track.pause()
+                track.flush()
+                if (running.get()) track.play()
+            }
+        }
+    }
+
+    /**
      * Immediately stops all sounding notes and clears the reverb tail (e.g. when app backgrounds).
      */
     fun silenceImmediately() {
         engine.clear()
         effect.reset()
-        runCatching { audioTrack?.flush() }
+        flushAudioTrack()
         abandonAudioFocus()
     }
 

@@ -175,43 +175,43 @@ object MusicXmlImporter {
                                         val usPerQuarter = (60_000_000.0 / bpm).toInt().coerceAtLeast(1)
                                         rawTempos.add(cursorTick to usPerQuarter)
                                     }
-                                for (dirType in childElements(child, "direction-type")) {
-                                    for (dynEl in childElements(dirType, "dynamics")) {
-                                        val firstDyn = childElements(dynEl).firstOrNull()?.tagName
-                                        if (!firstDyn.isNullOrBlank() && firstDyn != "other-dynamics") {
-                                            dynamics.add(DynamicMarking(tick = cursorTick, label = firstDyn))
+                            }
+                            for (dirType in childElements(child, "direction-type")) {
+                                for (dynEl in childElements(dirType, "dynamics")) {
+                                    val firstDyn = childElements(dynEl).firstOrNull()?.tagName
+                                    if (!firstDyn.isNullOrBlank() && firstDyn != "other-dynamics") {
+                                        dynamics.add(DynamicMarking(tick = cursorTick, label = firstDyn))
+                                    }
+                                }
+                                for (pedalEl in childElements(dirType, "pedal")) {
+                                    when (pedalEl.getAttribute("type").lowercase()) {
+                                        "start" -> pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = true))
+                                        "stop" -> pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
+                                        "change" -> {
+                                            pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
+                                            pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = true))
                                         }
                                     }
-                                    for (pedalEl in childElements(dirType, "pedal")) {
-                                        when (pedalEl.getAttribute("type").lowercase()) {
-                                            "start" -> pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = true))
-                                            "stop" -> pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
-                                            "change" -> {
-                                                pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
-                                                pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = true))
+                                }
+                                for (wedgeEl in childElements(dirType, "wedge")) {
+                                    when (wedgeEl.getAttribute("type").lowercase()) {
+                                        "crescendo" -> {
+                                            openWedge?.let { (st, cresc) ->
+                                                if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
                                             }
+                                            openWedge = cursorTick to true
                                         }
-                                    }
-                                    for (wedgeEl in childElements(dirType, "wedge")) {
-                                        when (wedgeEl.getAttribute("type").lowercase()) {
-                                            "crescendo" -> {
-                                                openWedge?.let { (st, cresc) ->
-                                                    if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
-                                                }
-                                                openWedge = cursorTick to true
+                                        "diminuendo" -> {
+                                            openWedge?.let { (st, cresc) ->
+                                                if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
                                             }
-                                            "diminuendo" -> {
-                                                openWedge?.let { (st, cresc) ->
-                                                    if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
-                                                }
-                                                openWedge = cursorTick to false
+                                            openWedge = cursorTick to false
+                                        }
+                                        "stop" -> {
+                                            openWedge?.let { (st, cresc) ->
+                                                if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
                                             }
-                                            "stop" -> {
-                                                openWedge?.let { (st, cresc) ->
-                                                    if (cursorTick > st) hairpins.add(HairpinMarking(st, cursorTick, cresc))
-                                                }
-                                                openWedge = null
-                                            }
+                                            openWedge = null
                                         }
                                     }
                                 }
@@ -246,9 +246,11 @@ object MusicXmlImporter {
                             val isGrace = childElements(child, "grace").isNotEmpty()
 
                             val startTick = if (isChord) lastNoteStartTick else cursorTick
-                            if (!isChord && !isGrace) {
+                            if (!isChord) {
                                 lastNoteStartTick = cursorTick
-                                cursorTick += durTicks
+                                if (!isGrace) {
+                                    cursorTick += durTicks
+                                }
                             }
                             if (cursorTick > measureMaxTick) measureMaxTick = cursorTick
                             if (cursorTick > maxTick) maxTick = cursorTick

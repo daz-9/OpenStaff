@@ -13,9 +13,13 @@ import java.util.UUID
 class FolderRepository(context: Context) {
     private val indexFile = File(context.applicationContext.filesDir, "library_index.json")
 
-    fun load(): FolderState {
-        if (!indexFile.exists()) return FolderState()
-        return runCatching {
+    companion object {
+        private val fileLock = Any()
+    }
+
+    fun load(): FolderState = synchronized(fileLock) {
+        if (!indexFile.exists()) return@synchronized FolderState()
+        runCatching {
             val root = JSONObject(indexFile.readText(Charsets.UTF_8))
             val foldersArr = root.optJSONArray("folders") ?: JSONArray()
             val folders = ArrayList<ScoreFolder>(foldersArr.length())
@@ -49,29 +53,34 @@ class FolderRepository(context: Context) {
     }
 
     fun save(state: FolderState) {
-        val root = JSONObject()
-        val foldersArr = JSONArray()
-        for (f in state.folders) {
-            val obj = JSONObject()
-                .put("id", f.id)
-                .put("name", f.name)
-                .put("parentId", f.parentId ?: JSONObject.NULL)
-                .put("createdAtMs", f.createdAtMs)
-            foldersArr.put(obj)
-        }
-        root.put("folders", foldersArr)
+        synchronized(fileLock) {
+            val root = JSONObject()
+            val foldersArr = JSONArray()
+            for (f in state.folders) {
+                val obj = JSONObject()
+                    .put("id", f.id)
+                    .put("name", f.name)
+                    .put("parentId", f.parentId ?: JSONObject.NULL)
+                    .put("createdAtMs", f.createdAtMs)
+                foldersArr.put(obj)
+            }
+            root.put("folders", foldersArr)
 
-        val scoresObj = JSONObject()
-        for ((scoreId, folderId) in state.scoreFolderIds) {
-            scoresObj.put(scoreId, folderId)
-        }
-        root.put("scoreFolders", scoresObj)
+            val scoresObj = JSONObject()
+            for ((scoreId, folderId) in state.scoreFolderIds) {
+                scoresObj.put(scoreId, folderId)
+            }
+            root.put("scoreFolders", scoresObj)
 
-        val tmp = File(indexFile.parentFile, "${indexFile.name}.tmp")
-        tmp.writeText(root.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(indexFile)) {
-            indexFile.writeText(root.toString(), Charsets.UTF_8)
-            tmp.delete()
+            val tmp = File.createTempFile("library_index_", ".tmp", indexFile.parentFile)
+            try {
+                tmp.writeText(root.toString(), Charsets.UTF_8)
+                if (!tmp.renameTo(indexFile)) {
+                    indexFile.writeText(root.toString(), Charsets.UTF_8)
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
         }
     }
 

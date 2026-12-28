@@ -241,8 +241,8 @@ fun PracticeScreen(
     val prepared = remember(scoreId, trackAssignments, splitPoint) {
         NotationMapper.prepare(score, handAssignments = trackAssignments, splitPoint = splitPoint)
     }
-    val autoFingeringOverlay = remember(scoreId, autoFingering) {
-        if (autoFingering) AutoFingering.overlayFor(score) else emptyMap()
+    val autoFingeringOverlay = remember(scoreId, autoFingering, splitPoint) {
+        if (autoFingering) AutoFingering.overlayFor(score, splitPoint) else emptyMap()
     }
     val engine = remember(prepared) {
         PracticeEngine(prepared, chordWindowMs = chordWindowMs.toLong())
@@ -336,7 +336,14 @@ fun PracticeScreen(
             if (canSendMidi) midiManager.sendAllNotesOff()
             return@LaunchedEffect
         }
-        if (engine.steps().isEmpty()) return@LaunchedEffect
+        if (engine.steps().isEmpty()) {
+            isTempoPlaying = false
+            return@LaunchedEffect
+        }
+        if (engine.snapshot().isComplete) {
+            engine.reset()
+            snapshot = engine.snapshot()
+        }
         rhythmTracker.reset()
         rhythmSummary = RhythmSummary()
         val usePianoOut = synthAudioEnabled && sendToPiano && canSendMidi
@@ -346,6 +353,10 @@ fun PracticeScreen(
         try {
             while (tempoMode && isTempoPlaying) {
                 val liveSteps = engine.steps()
+                if (liveSteps.isEmpty()) {
+                    isTempoPlaying = false
+                    break
+                }
                 val idx = engine.snapshot().stepIndex
                 val curStep = liveSteps.getOrNull(idx) ?: break
                 val nextStep = liveSteps.getOrNull(idx + 1)
@@ -453,11 +464,17 @@ fun PracticeScreen(
                         true
                     }
                     Key.Escape -> {
-                        if (isSelectingLoop) {
-                            isSelectingLoop = false
-                            pendingLoopRange = null
-                        } else {
-                            onBackToLibrary()
+                        when {
+                            showQuickSettings -> showQuickSettings = false
+                            showToolsSheet -> showToolsSheet = false
+                            showTracksSheet -> showTracksSheet = false
+                            showInsightsSheet -> showInsightsSheet = false
+                            showRecordingsSheet -> showRecordingsSheet = false
+                            isSelectingLoop -> {
+                                isSelectingLoop = false
+                                pendingLoopRange = null
+                            }
+                            else -> onBackToLibrary()
                         }
                         true
                     }

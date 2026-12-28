@@ -11,11 +11,16 @@ import kotlin.math.abs
  */
 object AutoFingering {
 
-    fun applyIfMissing(score: Score): Score {
+    fun applyIfMissing(score: Score, splitPoint: Int = 60): Score {
         val updatedParts = score.parts.map { part ->
             if (part.isPercussion || part.notes.isEmpty()) return@map part
-            val isLeft = part.defaultHand == HandAssignment.LEFT
-            val filled = assignForNotes(part.notes, isLeftHand = isLeft)
+            val filled = if (part.defaultHand == HandAssignment.BOTH) {
+                val (lh, rh) = part.notes.partition { it.pitch < splitPoint }
+                (assignForNotes(lh, isLeftHand = true) + assignForNotes(rh, isLeftHand = false))
+                    .sortedWith(compareBy<NoteEvent> { it.startTick }.thenBy { it.pitch })
+            } else {
+                assignForNotes(part.notes, isLeftHand = part.defaultHand == HandAssignment.LEFT)
+            }
             part.copy(notes = filled)
         }
         return score.copy(parts = updatedParts)
@@ -25,12 +30,16 @@ object AutoFingering {
      * Computes a purely visual fingering lookup keyed by (trackIndex, startTick, pitch)
      * so toggling auto-fingering never has to rebuild NotationMapper or PracticeEngine.
      */
-    fun overlayFor(score: Score): Map<Triple<Int, Long, Int>, Int> {
+    fun overlayFor(score: Score, splitPoint: Int = 60): Map<Triple<Int, Long, Int>, Int> {
         val map = HashMap<Triple<Int, Long, Int>, Int>()
         for (part in score.parts) {
             if (part.isPercussion || part.notes.isEmpty()) continue
-            val isLeft = part.defaultHand == HandAssignment.LEFT
-            val filled = assignForNotes(part.notes, isLeftHand = isLeft)
+            val filled = if (part.defaultHand == HandAssignment.BOTH) {
+                val (lh, rh) = part.notes.partition { it.pitch < splitPoint }
+                assignForNotes(lh, isLeftHand = true) + assignForNotes(rh, isLeftHand = false)
+            } else {
+                assignForNotes(part.notes, isLeftHand = part.defaultHand == HandAssignment.LEFT)
+            }
             for (note in filled) {
                 val f = note.fingering ?: continue
                 map[Triple(note.trackIndex, note.startTick, note.pitch)] = f

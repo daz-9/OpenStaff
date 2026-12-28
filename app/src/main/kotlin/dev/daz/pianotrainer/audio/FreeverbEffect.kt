@@ -75,6 +75,7 @@ class FreeverbEffect(
     private val allpassR = intArrayOf(556, 441, 341, 225)
         .map { Allpass(scaled(it, STEREO_SPREAD)) }.toTypedArray()
 
+    @Synchronized
     override fun process(left: FloatArray, right: FloatArray, frames: Int) {
         val count = frames.coerceAtMost(minOf(left.size, right.size))
         for (i in 0 until count) {
@@ -94,6 +95,7 @@ class FreeverbEffect(
         }
     }
 
+    @Synchronized
     override fun reset() {
         for (c in combL) c.clear()
         for (c in combR) c.clear()

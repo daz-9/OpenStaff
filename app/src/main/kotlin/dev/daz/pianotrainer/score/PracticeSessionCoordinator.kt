@@ -17,6 +17,8 @@ data class MidiStepOutcome(
 class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
     private var stepShownAtMs: Long = initialTimeMs
     private var lastCompletedMeasure: Int? = null
+    private var lastSeenStepIndex: Int? = null
+    private var lastSeenMeasure: Int? = null
     private val chordNoteOnNanos = HashMap<Int, Long>()
 
     fun onMidiEvent(
@@ -35,6 +37,13 @@ class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
     ): MidiStepOutcome {
         val isBelowCutoff = event is MidiEvent.NoteOn && event.velocity < minHitVelocity
         val before = engine.snapshot()
+        // If the user jumped/reset/switched hands externally since the last MIDI event,
+        // clear stale chord timing and transition origin so insights stay accurate.
+        if (lastSeenStepIndex != null && (before.stepIndex != lastSeenStepIndex || before.currentMeasure != lastSeenMeasure)) {
+            chordNoteOnNanos.clear()
+            lastCompletedMeasure = null
+            stepShownAtMs = nowMs
+        }
         val after = when {
             isBelowCutoff -> before
             // During active Tempo Guide playback, the playhead timer owns step advancement
@@ -55,8 +64,9 @@ class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
             }
         }
 
-        if (event is MidiEvent.NoteOff && durationTrackingEnabled) {
-            if (durationTracker.onNoteOff(event.note, nowMs)) {
+        if (event is MidiEvent.NoteOff) {
+            chordNoteOnNanos.remove(event.note)
+            if (durationTrackingEnabled && durationTracker.onNoteOff(event.note, nowMs)) {
                 updatedDuration = durationTracker.summary()
             }
         }
@@ -106,6 +116,9 @@ class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
                 insightsChanged = true
             }
         }
+
+        lastSeenStepIndex = after.stepIndex
+        lastSeenMeasure = after.currentMeasure
 
         return MidiStepOutcome(
             snapshot = after,

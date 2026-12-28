@@ -298,4 +298,28 @@ class PracticeEngineTest {
         val advanced = engine.onNoteOn(72, timestampMs = 5_000L)
         assertEquals(3, advanced.stepIndex)
     }
+
+    @Test
+    fun unreleasedWrongKeyRemainsFlaggedAfterAdvancing() {
+        val steps = listOf(
+            PracticeStep(0, 0L, 1, 0.0, listOf(makeNote(60, HandAssignment.RIGHT, 0L))),
+            PracticeStep(1, 480L, 1, 1.0, listOf(makeNote(64, HandAssignment.RIGHT, 480L))),
+        )
+        val engine = PracticeEngine(buildPreparedScore().copy(steps = steps))
+        // Hold wrong 61, then hit expected 60 to advance.
+        assertEquals(setOf(61), engine.onNoteOn(61).wrongPitches)
+        val afterAdvance = engine.onNoteOn(60)
+        assertEquals(1, afterAdvance.stepIndex)
+        assertTrue(61 in afterAdvance.wrongPitches)
+        assertFalse(60 in afterAdvance.wrongPitches)
+    }
+
+    @Test
+    fun invertedMeasureLoopIsClearedCleanly() {
+        val engine = PracticeEngine(buildPreparedScore())
+        engine.setMeasureLoop(2, 1)
+        assertEquals(null, engine.loopStartMeasure)
+        assertEquals(null, engine.loopEndMeasure)
+        assertEquals(4, engine.steps().size)
+    }
 }

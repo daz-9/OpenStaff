@@ -85,6 +85,14 @@ class ScoreRepository(context: Context) {
         titled.toEntry(id = uniqueFile.name, fileName = uniqueFile.name, isSample = false)
     }
 
+    private fun safeScoreFile(id: String): File {
+        val cleanName = File(id).name
+        require(cleanName == id && cleanName.isNotBlank() && !cleanName.contains("..")) {
+            "Invalid score id"
+        }
+        return File(scoresDir, cleanName)
+    }
+
     fun loadScore(id: String): Score {
         scoreCache[id]?.let { cached ->
             val override = prefs.loadTitleOverride(id)
@@ -94,7 +102,7 @@ class ScoreRepository(context: Context) {
         val base = if (builtInBuilder != null) {
             builtInBuilder()
         } else {
-            val file = File(scoresDir, id)
+            val file = safeScoreFile(id)
             val fallback = prettifyScoreTitle(file.nameWithoutExtension.substringAfter('_', file.nameWithoutExtension))
             parseFile(file, fallback)
         }
@@ -138,7 +146,7 @@ class ScoreRepository(context: Context) {
     fun deleteScore(id: String) {
         if (BUILTIN_SAMPLES.any { it.first == id }) return
         scoreCache.remove(id)
-        File(scoresDir, id).delete()
+        runCatching { safeScoreFile(id).delete() }
     }
 
     private fun resolveDisplayName(uri: Uri): String? {

@@ -135,8 +135,13 @@ class PracticeEngine(
     }
 
     fun setMeasureLoop(startMeasure: Int?, endMeasure: Int?) {
-        loopStartMeasure = startMeasure
-        loopEndMeasure = endMeasure
+        if (startMeasure != null && endMeasure != null && startMeasure <= endMeasure) {
+            loopStartMeasure = startMeasure
+            loopEndMeasure = endMeasure
+        } else {
+            loopStartMeasure = null
+            loopEndMeasure = null
+        }
         activeSteps = filterSteps()
         currentStepIndex = 0
         completedRepeats.clear()
@@ -191,9 +196,10 @@ class PracticeEngine(
             // Require the newly pressed pitch itself to be expected so a wrong key
             // can never accidentally advance a step whose expected note is still held.
             if (pitch in expected && pressedPitches.containsAll(expected) && isWithinChordWindow(expected, timestampMs)) {
-                // Keep currently held matched notes exempt from "wrong" feedback on the next step.
+                // Keep currently held expected notes exempt from "wrong" feedback on the next step,
+                // while leaving any un-released wrong keys flagged.
                 carryoverPitches.clear()
-                carryoverPitches.addAll(pressedPitches)
+                carryoverPitches.addAll(expected)
                 advanceStep()
             }
         }
