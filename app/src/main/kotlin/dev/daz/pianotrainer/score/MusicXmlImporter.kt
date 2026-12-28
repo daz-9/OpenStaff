@@ -100,7 +100,7 @@ object MusicXmlImporter {
         val measureBoundaries = mutableListOf<MeasureBoundary>()
         val repeatInfos = mutableListOf<MeasureRepeatInfo>()
         var openWedge: Pair<Long, Boolean>? = null // (startTick, isCrescendo)
-        val notesByStaff = LinkedHashMap<Int, MutableList<RawNote>>()
+        val notesByStaff = LinkedHashMap<Pair<Int, Int>, MutableList<RawNote>>()
         var maxTick = 0L
 
         val parts = childElements(doc.documentElement, "part")
@@ -266,7 +266,7 @@ object MusicXmlImporter {
                                     val (slurStart, slurEnd) = extractSlurFlags(child)
                                     val (staccato, accent, fermata) = extractArticulations(child)
                                     val (trill, mordent) = extractOrnaments(child)
-                                    notesByStaff.getOrPut(staffNum) { mutableListOf() }.add(
+                                    notesByStaff.getOrPut(partIdx to staffNum) { mutableListOf() }.add(
                                         RawNote(
                                             pitch = midiPitch,
                                             startTick = startTick,
@@ -320,7 +320,10 @@ object MusicXmlImporter {
         }
 
         val tempoChanges = TempoMap.build(rawTempos, TARGET_TPQ)
-        val scoreParts = notesByStaff.toSortedMap().entries.mapIndexed { idx, (staffNum, rawNotes) ->
+        val scoreParts = notesByStaff.entries
+            .sortedWith(compareBy({ it.key.first }, { it.key.second }))
+            .mapIndexed { idx, (partAndStaff, rawNotes) ->
+            val (partIdx, staffNum) = partAndStaff
             // Skip tied continuation noteheads so wait-for-note doesn't ask to re-strike a tied note.
             val playable = rawNotes
                 .filterNot { it.tieStop }
@@ -351,8 +354,13 @@ object MusicXmlImporter {
                     mordent = rn.mordent,
                 )
             }
-            val hand = if (staffNum >= 2) HandAssignment.LEFT else HandAssignment.RIGHT
-            val name = if (staffNum == 1) "Right Hand (Staff 1)" else if (staffNum == 2) "Left Hand (Staff 2)" else "Staff $staffNum"
+            val hand = if (staffNum >= 2 || (parts.size > 1 && partIdx >= 1)) HandAssignment.LEFT else HandAssignment.RIGHT
+            val name = when {
+                parts.size > 1 -> "Part ${partIdx + 1} (Staff $staffNum)"
+                staffNum == 1 -> "Right Hand (Staff 1)"
+                staffNum == 2 -> "Left Hand (Staff 2)"
+                else -> "Staff $staffNum"
+            }
             ScorePart(
                 trackIndex = idx,
                 name = name,

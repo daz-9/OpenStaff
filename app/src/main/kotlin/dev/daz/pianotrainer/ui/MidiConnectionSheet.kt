@@ -78,7 +78,7 @@ fun MidiConnectionSheet(
                 Manifest.permission.BLUETOOTH_CONNECT,
             )
         } else {
-            emptyArray()
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
         }
     }
 

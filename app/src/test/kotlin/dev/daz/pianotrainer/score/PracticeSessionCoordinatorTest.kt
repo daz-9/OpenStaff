@@ -191,4 +191,37 @@ class PracticeSessionCoordinatorTest {
         assertEquals(3, result[0].notes[1].event.fingering)
         assertEquals(5, result[0].notes[2].event.fingering)
     }
+
+    @Test
+    fun tempoModeDoesNotDoubleAdvanceOnLiveMidiHit() {
+        val engine = simpleEngine()
+        val coordinator = PracticeSessionCoordinator(initialTimeMs = 1_000L)
+        val rhythmTracker = RhythmTracker()
+        val durationTracker = DurationTracker()
+        val insights = PracticeInsightsTracker()
+
+        val outcome = coordinator.onMidiEvent(
+            event = MidiEvent.NoteOn(channel = 0, note = 60, velocity = 80, timestampNanos = 1_020_000_000L),
+            nowMs = 1_020L,
+            nowNanos = 1_020_000_000L,
+            engine = engine,
+            minHitVelocity = 1,
+            durationTrackingEnabled = true,
+            tempoModeActive = true,
+            tempoPercent = 100,
+            expectedStepAtMs = 1_000L,
+            durationTracker = durationTracker,
+            rhythmTracker = rhythmTracker,
+            insightsTracker = insights,
+        )
+        // Tempo Guide owns advancement so stepIndex stays 0 until advanceForPlayback().
+        assertEquals(0, outcome.snapshot.stepIndex)
+        assertNotNull(outcome.rhythmSummary)
+        assertEquals(1, outcome.rhythmSummary!!.sampleCount)
+        assertEquals(20, outcome.rhythmSummary!!.avgDeltaMs)
+
+        // When the playhead timer ticks, it advances to step 1 (not step 2).
+        val afterTick = engine.advanceForPlayback()
+        assertEquals(1, afterTick.stepIndex)
+    }
 }

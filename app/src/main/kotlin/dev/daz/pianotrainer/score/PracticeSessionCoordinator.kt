@@ -37,6 +37,9 @@ class PracticeSessionCoordinator(initialTimeMs: Long = 0L) {
         val before = engine.snapshot()
         val after = when {
             isBelowCutoff -> before
+            // During active Tempo Guide playback, the playhead timer owns step advancement
+            // so playing in time records rhythm accuracy without double-advancing past the next step.
+            event is MidiEvent.NoteOn && tempoModeActive -> before
             event is MidiEvent.NoteOn -> engine.onNoteOn(event.note, nowMs)
             event is MidiEvent.NoteOff -> engine.onNoteOff(event.note)
             else -> before

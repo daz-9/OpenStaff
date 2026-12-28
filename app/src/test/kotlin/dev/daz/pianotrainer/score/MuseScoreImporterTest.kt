@@ -176,4 +176,49 @@ class MuseScoreImporterTest {
         assertTrue(score.hairpins[0].isCrescendo)
         assertEquals(2, score.pedalMarkings.size)
     }
+
+    @Test
+    fun ms3VoltaClosingDoesNotLeakAndSlurPrevTargetsFollowingChord() {
+        val mscx = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <museScore version="3.62">
+              <Score>
+                <Staff id="1">
+                  <Measure>
+                    <voice>
+                      <TimeSig><sigN>4</sigN><sigD>4</sigD></TimeSig>
+                      <Spanner type="Volta"><Volta><endings>1</endings></Volta><next><location><measures>1</measures></location></next></Spanner>
+                      <Spanner type="Slur"><Slur/><next><location><fractions>1/4</fractions></location></next></Spanner>
+                      <Chord><durationType>quarter</durationType><Note><pitch>60</pitch></Note></Chord>
+                      <Spanner type="Slur"><prev><location><fractions>-1/4</fractions></location></prev></Spanner>
+                      <Chord><durationType>quarter</durationType><Note><pitch>64</pitch></Note></Chord>
+                      <Rest><durationType>half</durationType></Rest>
+                    </voice>
+                  </Measure>
+                  <Measure>
+                    <voice>
+                      <Spanner type="Volta"><prev><location><measures>-1</measures></location></prev></Spanner>
+                      <Chord><durationType>whole</durationType><Note><pitch>67</pitch></Note></Chord>
+                    </voice>
+                  </Measure>
+                </Staff>
+              </Score>
+            </museScore>
+        """.trimIndent()
+
+        val score = MuseScoreImporter.import(mscx.toByteArray(), isCompressedMscz = false)
+        // Volta "1." belongs only to measure 1 (with voltaEnd = true), never leaked to measure 2.
+        assertEquals(1, score.repeatInfos.size)
+        assertEquals(1, score.repeatInfos[0].measureNumber)
+        assertEquals("1.", score.repeatInfos[0].voltaLabel)
+        assertTrue(score.repeatInfos[0].voltaStart)
+        assertTrue(score.repeatInfos[0].voltaEnd)
+
+        // Slur spans C4 (note 0) -> E4 (note 1), not C4 -> C4.
+        val notes = score.parts[0].notes
+        assertTrue(notes[0].slurStart)
+        assertFalse(notes[0].slurEnd)
+        assertFalse(notes[1].slurStart)
+        assertTrue(notes[1].slurEnd)
+    }
 }

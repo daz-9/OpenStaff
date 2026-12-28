@@ -318,8 +318,10 @@ fun PracticeScreen(
             outcome.rhythmSummary?.let { rhythmSummary = it }
             if (outcome.insightsChanged) {
                 insightsVersion++
+                // Snapshot on Main before crossing to IO so HashMaps are never mutated during iteration.
+                val historySnap = insightsTracker.exportState()
                 coroutineScope.launch(Dispatchers.IO) {
-                    historyRepository.saveTracker(scoreId, insightsTracker)
+                    historyRepository.saveSnapshot(scoreId, historySnap)
                 }
             }
             snapshot = outcome.snapshot

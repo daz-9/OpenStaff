@@ -108,4 +108,20 @@ class ScoreModelsTest {
         assertEquals(720L, hairpins[1].startTick)
         assertEquals(1440L, hairpins[1].endTick)
     }
+
+    @Test
+    fun furEliseRightHandAlignsWithBarsAndTotalTicks() {
+        val score = SampleScoreFactory.buildFurElise()
+        val rh = score.parts[0]
+        val lh = score.parts[1]
+        val rhEndTick = rh.notes.maxOf { it.startTick + it.durationTicks }
+        assertEquals(score.totalTicks, rhEndTick)
+        assertEquals(6000L, score.totalTicks)
+        // LH downbeats (960, 1680, 2400, 3840, 4560, 5280) all align with RH note starts.
+        val rhStarts = rh.notes.map { it.startTick }.toSet()
+        for (barStart in listOf(960L, 1680L, 2400L, 3840L, 4560L, 5280L)) {
+            assertTrue("RH should have a note on bar downbeat $barStart", barStart in rhStarts)
+            assertTrue("LH should have a note on bar downbeat $barStart", lh.notes.any { it.startTick == barStart })
+        }
+    }
 }

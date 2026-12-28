@@ -157,6 +157,7 @@ object MuseScoreImporter {
                     var tupletDen = 1
                     val ms2TupletById = HashMap<String, Pair<Int, Int>>()
                     var pendingSlurStart = false
+                    var pendingSlurEnd = false
                     var pendingFermata = false
 
                     for (child in childElements(voiceEl)) {
@@ -221,7 +222,16 @@ object MuseScoreImporter {
                                         pedalMarkings.add(PedalMarking(tick = cursorTick, isDown = false))
                                     }
                                     "Volta" -> if (isPrimaryStaff) {
-                                        mVoltaEnd = true
+                                        if (mVoltaStart) {
+                                            mVoltaEnd = true
+                                        } else {
+                                            // Closing tag sits at the start of the next measure; attach voltaEnd to the prior bar.
+                                            val prevIdx = repeatInfos.lastIndex
+                                            if (prevIdx >= 0 && repeatInfos[prevIdx].voltaLabel != null) {
+                                                repeatInfos[prevIdx] = repeatInfos[prevIdx].copy(voltaEnd = true)
+                                            }
+                                            mVoltaLabel = null
+                                        }
                                         activeVoltaLabel = null
                                     }
                                 }
@@ -297,7 +307,16 @@ object MuseScoreImporter {
                                             mVoltaLabel = label
                                             mVoltaStart = true
                                         } else {
-                                            mVoltaEnd = true
+                                            if (mVoltaStart) {
+                                                mVoltaEnd = true
+                                            } else {
+                                                // Closing tag sits at the start of the next measure; attach voltaEnd to the prior bar.
+                                                val prevIdx = repeatInfos.lastIndex
+                                                if (prevIdx >= 0 && repeatInfos[prevIdx].voltaLabel != null) {
+                                                    repeatInfos[prevIdx] = repeatInfos[prevIdx].copy(voltaEnd = true)
+                                                }
+                                                mVoltaLabel = null
+                                            }
                                             activeVoltaLabel = null
                                         }
                                     }
@@ -307,12 +326,8 @@ object MuseScoreImporter {
                                             pendingSlurStart = true
                                             openSlur = true
                                         } else if (openSlur) {
-                                            // Mark the most recently added note on this staff as slurEnd.
-                                            val list = notesByStaff[staffNum]
-                                            if (!list.isNullOrEmpty()) {
-                                                val last = list.last()
-                                                list[list.lastIndex] = last.copy(slurEnd = true)
-                                            }
+                                            // In MS 3/4 XML, <Spanner type="Slur"><prev> precedes its destination <Chord>.
+                                            pendingSlurEnd = true
                                             openSlur = false
                                         }
                                     }
@@ -415,7 +430,7 @@ object MuseScoreImporter {
                                         childElements(noteEl, "endSpanner").isNotEmpty()
                                     val slurStartNow = (pendingSlurStart || ms2SlurStart) && !slurConsumed
                                     if (slurStartNow) slurConsumed = true
-                                    val slurEndNow = ms2SlurEnd && !slurEndConsumed
+                                    val slurEndNow = (pendingSlurEnd || ms2SlurEnd) && !slurEndConsumed
                                     if (slurEndNow) slurEndConsumed = true
 
                                     notesByStaff.getOrPut(staffNum) { mutableListOf() }.add(
@@ -440,6 +455,7 @@ object MuseScoreImporter {
                                     )
                                 }
                                 if (slurConsumed) pendingSlurStart = false
+                                if (slurEndConsumed) pendingSlurEnd = false
                                 if (!isGrace) cursorTick += durTicks
                             }
                         }

@@ -143,53 +143,57 @@ class MainActivity : ComponentActivity() {
                 if (incomingUris.isEmpty()) return@LaunchedEffect
                 val uris = incomingUris
                 pendingIncomingUris.value = emptyList()
-                val pillJob = scope.launch {
-                    delay(350L)
-                    loadingMessage = if (uris.size == 1) "Importing score…" else "Importing ${uris.size} scores…"
-                }
-                try {
-                    if (uris.size == 1) {
-                        val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uris.first()) }
-                        imported.onSuccess { entry ->
-                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                            val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
-                            loaded.onSuccess { score ->
-                                activeScore = entry.id to score
-                                importStatus = "Imported \"${entry.title}\""
-                            }.onFailure { err ->
-                                importStatus = "Imported but could not open: ${err.message}"
-                            }
-                        }.onFailure { err ->
-                            importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
-                        }
-                    } else {
-                        var importedCount = 0
-                        var firstError: String? = null
-                        withContext(Dispatchers.IO) {
-                            uris.forEachIndexed { idx, uri ->
-                                withContext(Dispatchers.Main) {
-                                    if (loadingMessage != null) loadingMessage = "Importing ${idx + 1} / ${uris.size}…"
-                                }
-                                scoreRepository.importFromUri(uri)
-                                    .onSuccess { importedCount++ }
-                                    .onFailure { err ->
-                                        if (firstError == null) firstError = err.message ?: "unsupported score file"
-                                    }
-                            }
-                        }
-                        if (importedCount > 0) {
-                            scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
-                        }
-                        val failedCount = uris.size - importedCount
-                        importStatus = when {
-                            importedCount == 0 -> "Import failed: ${firstError ?: "unsupported score file"}"
-                            failedCount == 0 -> "Imported $importedCount scores"
-                            else -> "Imported $importedCount scores ($failedCount failed)"
-                        }
+                // Run the import on `scope` (not this LaunchedEffect's scope) so clearing
+                // `pendingIncomingUris` on the next frame never cancels the in-flight import.
+                scope.launch {
+                    val pillJob = launch {
+                        delay(350L)
+                        loadingMessage = if (uris.size == 1) "Importing score…" else "Importing ${uris.size} scores…"
                     }
-                } finally {
-                    pillJob.cancel()
-                    loadingMessage = null
+                    try {
+                        if (uris.size == 1) {
+                            val imported = withContext(Dispatchers.IO) { scoreRepository.importFromUri(uris.first()) }
+                            imported.onSuccess { entry ->
+                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                                val loaded = withContext(Dispatchers.IO) { runCatching { scoreRepository.loadScore(entry.id) } }
+                                loaded.onSuccess { score ->
+                                    activeScore = entry.id to score
+                                    importStatus = "Imported \"${entry.title}\""
+                                }.onFailure { err ->
+                                    importStatus = "Imported but could not open: ${err.message}"
+                                }
+                            }.onFailure { err ->
+                                importStatus = "Import failed: ${err.message ?: "unsupported score file"}"
+                            }
+                        } else {
+                            var importedCount = 0
+                            var firstError: String? = null
+                            withContext(Dispatchers.IO) {
+                                uris.forEachIndexed { idx, uri ->
+                                    withContext(Dispatchers.Main) {
+                                        if (loadingMessage != null) loadingMessage = "Importing ${idx + 1} / ${uris.size}…"
+                                    }
+                                    scoreRepository.importFromUri(uri)
+                                        .onSuccess { importedCount++ }
+                                        .onFailure { err ->
+                                            if (firstError == null) firstError = err.message ?: "unsupported score file"
+                                        }
+                                }
+                            }
+                            if (importedCount > 0) {
+                                scores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
+                            }
+                            val failedCount = uris.size - importedCount
+                            importStatus = when {
+                                importedCount == 0 -> "Import failed: ${firstError ?: "unsupported score file"}"
+                                failedCount == 0 -> "Imported $importedCount scores"
+                                else -> "Imported $importedCount scores ($failedCount failed)"
+                            }
+                        }
+                    } finally {
+                        pillJob.cancel()
+                        loadingMessage = null
+                    }
                 }
             }
 

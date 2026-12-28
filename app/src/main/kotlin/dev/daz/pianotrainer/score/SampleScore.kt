@@ -236,21 +236,21 @@ object SampleScoreFactory {
         val rhEvents = listOf(
             // Pickup (240 ticks)
             Triple(76, s, 5), Triple(75, s, 4),
-            // Bar 1
-            Triple(76, s, 5), Triple(71, s, 2), Triple(74, s, 4), Triple(72, s, 3),
-            // Bar 2 (A4 eighth + rest + C E A)
-            Triple(69, e, 1), Triple(-1, e, 0), Triple(60, s, 1), Triple(64, s, 2), Triple(69, s, 4),
-            // Bar 3 (B4 eighth + rest + E G# B)
-            Triple(71, e, 5), Triple(-1, e, 0), Triple(64, s, 1), Triple(68, s, 2), Triple(71, s, 4),
-            // Bar 4 (C5 eighth + rest + E E D#)
-            Triple(72, e, 5), Triple(-1, e, 0), Triple(64, s, 1), Triple(76, s, 5), Triple(75, s, 4),
-            // Bar 5
-            Triple(76, s, 5), Triple(71, s, 2), Triple(74, s, 4), Triple(72, s, 3),
-            // Bar 6
-            Triple(69, e, 1), Triple(-1, e, 0), Triple(60, s, 1), Triple(64, s, 2), Triple(69, s, 4),
-            // Bar 7
-            Triple(71, e, 5), Triple(-1, e, 0), Triple(64, s, 1), Triple(72, s, 5), Triple(71, s, 4),
-            // Bar 8 (resolved A4 dotted quarter)
+            // Bar 1 (720 ticks: E5 B4 D5 C5 ... E5 D#5 wait—opening bar has E5 D#5 E5 B4 D5 C5)
+            Triple(76, s, 5), Triple(75, s, 4), Triple(76, s, 5), Triple(71, s, 2), Triple(74, s, 4), Triple(72, s, 3),
+            // Bar 2 (720 ticks: A4 eighth + sixteenth rest + C4 E4 A4)
+            Triple(69, e, 1), Triple(-1, s, 0), Triple(60, s, 1), Triple(64, s, 2), Triple(69, s, 4),
+            // Bar 3 (720 ticks: B4 eighth + sixteenth rest + E4 G#4 B4)
+            Triple(71, e, 5), Triple(-1, s, 0), Triple(64, s, 1), Triple(68, s, 2), Triple(71, s, 4),
+            // Bar 4 (720 ticks: C5 eighth + sixteenth rest + E4 E5 D#5)
+            Triple(72, e, 5), Triple(-1, s, 0), Triple(64, s, 1), Triple(76, s, 5), Triple(75, s, 4),
+            // Bar 5 (720 ticks: E5 D#5 E5 B4 D5 C5)
+            Triple(76, s, 5), Triple(75, s, 4), Triple(76, s, 5), Triple(71, s, 2), Triple(74, s, 4), Triple(72, s, 3),
+            // Bar 6 (720 ticks: A4 eighth + sixteenth rest + C4 E4 A4)
+            Triple(69, e, 1), Triple(-1, s, 0), Triple(60, s, 1), Triple(64, s, 2), Triple(69, s, 4),
+            // Bar 7 (720 ticks: B4 eighth + sixteenth rest + E4 C5 B4)
+            Triple(71, e, 5), Triple(-1, s, 0), Triple(64, s, 1), Triple(72, s, 5), Triple(71, s, 4),
+            // Bar 8 (720 ticks: resolved A4 dotted quarter)
             Triple(69, 720L, 3),
         )
         val rhNotes = buildSequentialNotes(rhEvents, tempo, tpq, channel = 0, trackIndex = 0, velocity = 80)

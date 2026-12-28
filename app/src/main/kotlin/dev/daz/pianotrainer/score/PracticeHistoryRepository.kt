@@ -12,73 +12,88 @@ import java.io.File
 class PracticeHistoryRepository(context: Context) {
     private val historyFile = File(context.applicationContext.filesDir, "practice_history.json")
 
+    companion object {
+        // Shared across instances so concurrent saves from overlapping coroutines never race on temp/target files.
+        private val fileLock = Any()
+    }
+
     fun loadTracker(scoreId: String): PracticeInsightsTracker {
         val tracker = PracticeInsightsTracker()
-        if (!historyFile.exists()) return tracker
-        runCatching {
-            val root = JSONObject(historyFile.readText(Charsets.UTF_8))
-            val obj = root.optJSONObject(scoreId) ?: return tracker
-            tracker.importState(
-                totalSteps = obj.optInt("totalSteps", 0),
-                totalMisses = obj.optInt("totalMisses", 0),
-                trebleMisses = obj.optInt("trebleMisses", 0),
-                bassMisses = obj.optInt("bassMisses", 0),
-                substitutions = readSubs(obj.optJSONArray("subs")),
-                transitions = readTransitions(obj.optJSONArray("transitions")),
-                chordSpreadTotalMs = obj.optLong("chordSpreadTotalMs", 0L),
-                chordSpreadSamples = obj.optInt("chordSpreadSamples", 0),
-                handSyncTotalMs = obj.optLong("handSyncTotalMs", 0L),
-                handSyncSamples = obj.optInt("handSyncSamples", 0),
-            )
+        synchronized(fileLock) {
+            if (!historyFile.exists()) return tracker
+            runCatching {
+                val root = JSONObject(historyFile.readText(Charsets.UTF_8))
+                val obj = root.optJSONObject(scoreId) ?: return tracker
+                tracker.importState(
+                    totalSteps = obj.optInt("totalSteps", 0),
+                    totalMisses = obj.optInt("totalMisses", 0),
+                    trebleMisses = obj.optInt("trebleMisses", 0),
+                    bassMisses = obj.optInt("bassMisses", 0),
+                    substitutions = readSubs(obj.optJSONArray("subs")),
+                    transitions = readTransitions(obj.optJSONArray("transitions")),
+                    chordSpreadTotalMs = obj.optLong("chordSpreadTotalMs", 0L),
+                    chordSpreadSamples = obj.optInt("chordSpreadSamples", 0),
+                    handSyncTotalMs = obj.optLong("handSyncTotalMs", 0L),
+                    handSyncSamples = obj.optInt("handSyncSamples", 0),
+                )
+            }
         }
         return tracker
     }
 
     fun saveTracker(scoreId: String, tracker: PracticeInsightsTracker) {
-        val root = runCatching {
-            if (historyFile.exists()) JSONObject(historyFile.readText(Charsets.UTF_8)) else JSONObject()
-        }.getOrElse { JSONObject() }
+        saveSnapshot(scoreId, tracker.exportState())
+    }
 
-        val snap = tracker.exportState()
-        val obj = JSONObject()
-            .put("totalSteps", snap.totalStepsCompleted)
-            .put("totalMisses", snap.totalMisses)
-            .put("trebleMisses", snap.trebleMisses)
-            .put("bassMisses", snap.bassMisses)
-            .put("chordSpreadTotalMs", snap.chordSpreadTotalMs)
-            .put("chordSpreadSamples", snap.chordSpreadSamples)
-            .put("handSyncTotalMs", snap.handSyncTotalMs)
-            .put("handSyncSamples", snap.handSyncSamples)
-            .put(
-                "subs",
-                JSONArray().apply {
-                    for ((k, v) in snap.substitutions) {
-                        put(JSONObject().put("exp", k.first).put("prs", k.second).put("cnt", v))
-                    }
-                },
-            )
-            .put(
-                "transitions",
-                JSONArray().apply {
-                    for ((k, v) in snap.transitions) {
-                        put(
-                            JSONObject()
-                                .put("from", k.first)
-                                .put("to", k.second)
-                                .put("misses", v.misses)
-                                .put("totalMs", v.totalMs)
-                                .put("samples", v.timedSamples),
-                        )
-                    }
-                },
-            )
-        root.put(scoreId, obj)
+    fun saveSnapshot(scoreId: String, snap: PracticeInsightsTracker.PersistedInsights) {
+        synchronized(fileLock) {
+            val root = runCatching {
+                if (historyFile.exists()) JSONObject(historyFile.readText(Charsets.UTF_8)) else JSONObject()
+            }.getOrElse { JSONObject() }
 
-        val tmp = File(historyFile.parentFile, "${historyFile.name}.tmp")
-        tmp.writeText(root.toString(), Charsets.UTF_8)
-        if (!tmp.renameTo(historyFile)) {
-            historyFile.writeText(root.toString(), Charsets.UTF_8)
-            tmp.delete()
+            val obj = JSONObject()
+                .put("totalSteps", snap.totalStepsCompleted)
+                .put("totalMisses", snap.totalMisses)
+                .put("trebleMisses", snap.trebleMisses)
+                .put("bassMisses", snap.bassMisses)
+                .put("chordSpreadTotalMs", snap.chordSpreadTotalMs)
+                .put("chordSpreadSamples", snap.chordSpreadSamples)
+                .put("handSyncTotalMs", snap.handSyncTotalMs)
+                .put("handSyncSamples", snap.handSyncSamples)
+                .put(
+                    "subs",
+                    JSONArray().apply {
+                        for ((k, v) in snap.substitutions) {
+                            put(JSONObject().put("exp", k.first).put("prs", k.second).put("cnt", v))
+                        }
+                    },
+                )
+                .put(
+                    "transitions",
+                    JSONArray().apply {
+                        for ((k, v) in snap.transitions) {
+                            put(
+                                JSONObject()
+                                    .put("from", k.first)
+                                    .put("to", k.second)
+                                    .put("misses", v.misses)
+                                    .put("totalMs", v.totalMs)
+                                    .put("samples", v.timedSamples),
+                            )
+                        }
+                    },
+                )
+            root.put(scoreId, obj)
+
+            val tmp = File.createTempFile("practice_history_", ".tmp", historyFile.parentFile)
+            try {
+                tmp.writeText(root.toString(), Charsets.UTF_8)
+                if (!tmp.renameTo(historyFile)) {
+                    historyFile.writeText(root.toString(), Charsets.UTF_8)
+                }
+            } finally {
+                if (tmp.exists()) tmp.delete()
+            }
         }
     }
 

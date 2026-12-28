@@ -264,4 +264,35 @@ class MusicXmlImporterTest {
         assertEquals(true, notes.any { it.trill && it.voice == 1 })
         assertEquals(true, notes.any { it.mordent && it.voice == 2 })
     }
+
+    @Test
+    fun keepsMultiPartStaffOneSeparate() {
+        val xml = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <score-partwise version="4.0">
+              <part-list>
+                <score-part id="P1"><part-name>RH</part-name></score-part>
+                <score-part id="P2"><part-name>LH</part-name></score-part>
+              </part-list>
+              <part id="P1">
+                <measure number="1">
+                  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+                  <note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><staff>1</staff></note>
+                </measure>
+              </part>
+              <part id="P2">
+                <measure number="1">
+                  <attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+                  <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><staff>1</staff></note>
+                </measure>
+              </part>
+            </score-partwise>
+        """.trimIndent()
+        val score = MusicXmlImporter.import(xml.toByteArray(Charsets.UTF_8), isCompressedMxl = false)
+        assertEquals(2, score.parts.size)
+        assertEquals(HandAssignment.RIGHT, score.parts[0].defaultHand)
+        assertEquals(72, score.parts[0].notes[0].pitch)
+        assertEquals(HandAssignment.LEFT, score.parts[1].defaultHand)
+        assertEquals(48, score.parts[1].notes[0].pitch)
+    }
 }
