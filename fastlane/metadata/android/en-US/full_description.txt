@@ -1,18 +1,19 @@
-OpenStaff is a non-gamified, MIDI-only piano practice app designed for Android tablets in landscape mode. It connects to your digital piano over Bluetooth LE MIDI or USB MIDI—no microphone listening and no INTERNET permission.
+OpenStaff is a non-gamified, MIDI-only piano practice app designed for Android tablets (landscape and portrait). It connects to your digital piano over Bluetooth LE MIDI or USB MIDI—no microphone listening and no INTERNET permission.
 
-Designed and tested with a Roland FP-10 on a Samsung Galaxy Tab S9 FE+ (landscape, 2560x1600). Not tested on phones.
+Designed and tested with a Roland FP-10 on a Samsung Galaxy Tab S9 FE+ (2560x1600). Not tested on phones.
 
 Features:
-* Stationary grand-staff sheet music rendered with the Bravura SMuFL font (light or dark paper)
-* Live right/wrong MIDI feedback with wait-for-note verification and held-key protection
-* Written repeat barline and volta ending unrolling, plus multi-bar manual repeat loops
+* Stationary grand-staff sheet music rendered with the Bravura SMuFL font (light or dark paper), responsive 2/3/4-bar systems, wide-meter (12/8, 9/8, 6/4) layout, density-aware system breaking, and dual-layer GPU-cached rendering
+* Live right/wrong MIDI feedback with key-signature-accurate mistake accidentals and note names, wait-for-note verification, held-key protection, and configurable Chord Timing Window (Off-500 ms)
+* Written repeat barline and volta ending unrolling, multi-bar manual repeat loops, and a top-bar Reset button (tap for bar/loop start, double-tap for beginning)
 * Toggleable note-duration tracking (sustain pedal / CC 64 aware) and minimum hit velocity cutoff
-* Hand separation (Both, Right, Left with split point), Tempo Guide with woodblock click, and Simple Mode
-* Live free-play chord and interval detector, plus scales, arpeggios, and triad drills
-* Direct import of MIDI (.mid/.midi), MusicXML (.musicxml/.xml/.mxl), and MuseScore (.mscz/.mscx)
-* Score library with search, sorting, nested folders, drag-and-drop moving, and non-destructive rename
-* Expressive notation: beaming, triplets, 8va/8vb, ties/slurs, dynamics, hairpins, staccato, accent, fermata, sustain pedal markings, multi-voice stems, grace notes, and ornaments (trills, mordents)
-* Auto-fingering overlay for MIDI files and long-press fingering edits (1-5) persisted per score
-* Built-in 24-voice piano synth (Grand / Felt) plus direct MIDI output back to your piano
+* Hand separation (Both, Right, Left with split point; switching hands preserves progress), Tempo Guide with woodblock click, and Simple Mode (with optional pedal indicator)
+* Toggleable sheet-music gestures: instant 0 ms single-tap measure jump, two-finger tap or long-press empty paper for the in-window M3E Quick Settings overlay, and long-press any note to edit fingerings (1-5)
+* Live free-play chord and interval detector, plus configurable scales, arpeggios, and diatonic triad drills
+* Multi-file import and Android share support for MIDI (.mid/.midi), MusicXML (.musicxml/.xml/.mxl), and MuseScore 2, 3, and 4 (.mscz/.mscx)
+* Score library with 4 built-in public-domain samples (Ode to Joy, Minuet in G, Prelude in C, Fur Elise), search, sorting, nested folders, drag-and-drop moving, and non-destructive rename
+* Expressive notation: beaming, triplets, 8va/8vb, ties/slurs, dynamics, hairpins, staccato, accent, fermata, collision-free sustain pedal lane, multi-voice stems, grace notes, accidental staggering, and ornaments (trills, mordents)
+* Visual-only DP auto-fingering overlay for MIDI files and long-press fingering edits (1-5) persisted per score
+* Built-in stereo offline synth with 6 engines across 3 families (Acoustic Piano: Salamander, MDA Piano; Electric Piano: Rhodes EP, DX7 FM EP; Organ: Pipe Organ, Tonewheel B3), Freeverb room reverb, chord audition, Android AudioFocus support, and direct MIDI output back to your piano
 * SMF Type 0 recording, playback, rename, and export, plus Practice Insights with chord-spread and RH-LH sync timing
 * Material 3 Expressive themes (System / Dark / Light, 5 palettes including Dynamic Material You)
