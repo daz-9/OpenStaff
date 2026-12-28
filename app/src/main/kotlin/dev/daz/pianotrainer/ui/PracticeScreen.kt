@@ -94,6 +94,7 @@ fun PracticeScreen(
     twoFingerQuickSettingsEnabled: Boolean = true,
     longPressQuickSettingsEnabled: Boolean = true,
     longPressFingeringEnabled: Boolean = true,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     midiManager: MidiConnectionManager,
     onBackToLibrary: () -> Unit,
     onOpenMidiSheet: () -> Unit,
@@ -677,13 +678,16 @@ fun PracticeScreen(
                     animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                 ) + fadeOut(),
             ) {
+                val activeKeySig = remember(score, activeTick) {
+                    val t = activeTick ?: 0L
+                    score.keySignatures.lastOrNull { it.tick <= t } ?: score.initialKeySignature
+                }
                 PracticeLiveBottomDock(
                     midiManager = midiManager,
                     snapshot = snapshot,
-                    sharpsFlats = remember(score, activeTick) {
-                        val t = activeTick ?: 0L
-                        (score.keySignatures.lastOrNull { it.tick <= t } ?: score.initialKeySignature).sharpsFlats
-                    },
+                    sharpsFlats = activeKeySig.sharpsFlats,
+                    isMinor = activeKeySig.isMinor,
+                    noteNamingOptions = noteNamingOptions,
                 )
             }
             AnimatedVisibility(
@@ -955,6 +959,8 @@ private fun PracticeLiveBottomDock(
     midiManager: MidiConnectionManager,
     snapshot: dev.daz.pianotrainer.score.PracticeSnapshot,
     sharpsFlats: Int = 0,
+    isMinor: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
 ) {
     val activeNotes by midiManager.activeNotes.collectAsState()
     val sustainPedal by midiManager.sustainPedal.collectAsState()
@@ -964,6 +970,8 @@ private fun PracticeLiveBottomDock(
             activePitches = activeNotes.keys,
             sustainPedal = sustainPedal,
             sharpsFlats = sharpsFlats,
+            isMinor = isMinor,
+            noteNamingOptions = noteNamingOptions,
         )
 
         PianoKeyboardView(

@@ -143,6 +143,26 @@ class ScorePrefsRepository(context: Context) {
         prefs.edit().putBoolean("global:dark_sheet_music", enabled).apply()
     }
 
+    fun loadNoteNamingScheme(): String = prefs.getString("global:note_naming_scheme", "ANGLO") ?: "ANGLO"
+
+    fun saveNoteNamingScheme(schemeName: String) {
+        prefs.edit().putString("global:note_naming_scheme", schemeName).apply()
+    }
+
+    fun loadMovableDoMinorMode(): String =
+        prefs.getString("global:movable_do_minor_mode", "LA_BASED") ?: "LA_BASED"
+
+    fun saveMovableDoMinorMode(modeName: String) {
+        prefs.edit().putString("global:movable_do_minor_mode", modeName).apply()
+    }
+
+    fun loadSolfegeAccidentalStyle(): String =
+        prefs.getString("global:solfege_accidental_style", "SYMBOLS") ?: "SYMBOLS"
+
+    fun saveSolfegeAccidentalStyle(styleName: String) {
+        prefs.edit().putString("global:solfege_accidental_style", styleName).apply()
+    }
+
     fun loadTitleOverride(scoreId: String): String? =
         prefs.getString("title:$scoreId", null)?.trim()?.takeIf { it.isNotEmpty() }
 

@@ -620,6 +620,8 @@ internal fun PracticeBottomReadout(
     activePitches: Set<Int> = emptySet(),
     sustainPedal: Int,
     sharpsFlats: Int = 0,
+    isMinor: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
 ) {
     Row(
         modifier = Modifier
@@ -632,14 +634,14 @@ internal fun PracticeBottomReadout(
             "Complete"
         } else {
             "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
-                NotationMapper.formatNoteName(it, sharpsFlats)
+                NotationMapper.formatNoteName(it, sharpsFlats, isMinor, noteNamingOptions)
             }
         }
         val wrongText = if (snapshot.wrongPitches.isEmpty()) {
             ""
         } else {
             "   ·   Wrong: " + snapshot.wrongPitches.sorted().joinToString(" ") {
-                NotationMapper.formatNoteName(it, sharpsFlats)
+                NotationMapper.formatNoteName(it, sharpsFlats, isMinor, noteNamingOptions)
             }
         }
         val heldLabel = if (activePitches.size >= 2) ChordDetector.detect(activePitches) else null

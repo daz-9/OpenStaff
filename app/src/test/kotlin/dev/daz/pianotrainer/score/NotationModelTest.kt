@@ -343,4 +343,36 @@ class NotationModelTest {
         val prepared = NotationMapper.prepare(ode)
         assertEquals(4, prepared.measures.size)
     }
+
+    @Test
+    fun formatsFixedDoAndMovableDoWithMinorAndAccidentalOptions() {
+        val fixed = NoteNamingOptions(scheme = NoteNamingScheme.FIXED_DO)
+        assertEquals("Do4", NotationMapper.formatNoteName(60, sharpsFlats = 0, options = fixed))
+        assertEquals("Fa#4", NotationMapper.formatNoteName(66, sharpsFlats = 1, options = fixed))
+        assertEquals("Sib3", NotationMapper.formatNoteName(58, sharpsFlats = -1, options = fixed))
+        assertEquals("Si#3", NotationMapper.formatNoteName(60, sharpsFlats = 7, options = fixed))
+
+        // G major (1#): G4 (67) is Do, F#4 (66) is Si (symbols) or Ti (chromatic).
+        val movableSym = NoteNamingOptions(
+            scheme = NoteNamingScheme.MOVABLE_DO,
+            minorMode = MovableDoMinorMode.LA_BASED,
+            accidentalStyle = SolfegeAccidentalStyle.SYMBOLS,
+        )
+        assertEquals("Do", NotationMapper.formatNoteName(67, sharpsFlats = 1, options = movableSym))
+        assertEquals("Si", NotationMapper.formatNoteName(66, sharpsFlats = 1, options = movableSym))
+
+        // A minor (0 sf): La-based -> A4 (69) is La; Do-based -> A4 (69) is Do.
+        val movableDoBased = movableSym.copy(minorMode = MovableDoMinorMode.DO_BASED)
+        assertEquals("La", NotationMapper.formatNoteName(69, sharpsFlats = 0, isMinor = true, options = movableSym))
+        assertEquals("Do", NotationMapper.formatNoteName(69, sharpsFlats = 0, isMinor = true, options = movableDoBased))
+
+        // Chromatic syllables: C major F#4 (66) -> Fi; F major Eb4 (63) -> Te; C minor (Do-based) Eb4 (63) -> Me.
+        val movableChrom = movableSym.copy(accidentalStyle = SolfegeAccidentalStyle.CHROMATIC)
+        assertEquals("Fi", NotationMapper.formatNoteName(66, sharpsFlats = 0, options = movableChrom))
+        assertEquals("Te", NotationMapper.formatNoteName(63, sharpsFlats = -1, options = movableChrom))
+        assertEquals(
+            "Me",
+            NotationMapper.formatNoteName(63, sharpsFlats = -3, isMinor = true, options = movableChrom.copy(minorMode = MovableDoMinorMode.DO_BASED)),
+        )
+    }
 }

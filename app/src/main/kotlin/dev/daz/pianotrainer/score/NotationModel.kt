@@ -23,6 +23,28 @@ enum class NoteFeedbackState {
  * @param diatonicIndex C0 = 0, D0 = 1, ..., C4 = 28, E4 = 30, G2 = 18
  * @param accidental -1 = flat, 0 = natural, +1 = sharp (shown only when differing from key sig)
  */
+enum class NoteNamingScheme(val label: String) {
+    ANGLO("Letter"),
+    FIXED_DO("Fixed Do"),
+    MOVABLE_DO("Movable Do"),
+}
+
+enum class MovableDoMinorMode(val label: String) {
+    LA_BASED("La-based"),
+    DO_BASED("Do-based"),
+}
+
+enum class SolfegeAccidentalStyle(val label: String) {
+    SYMBOLS("# / b"),
+    CHROMATIC("Di / Me"),
+}
+
+data class NoteNamingOptions(
+    val scheme: NoteNamingScheme = NoteNamingScheme.ANGLO,
+    val minorMode: MovableDoMinorMode = MovableDoMinorMode.LA_BASED,
+    val accidentalStyle: SolfegeAccidentalStyle = SolfegeAccidentalStyle.SYMBOLS,
+)
+
 data class SpelledPitch(
     val diatonicIndex: Int,
     val accidental: Int,
@@ -404,19 +426,48 @@ object NotationMapper {
     }
 
     private val LETTERS = arrayOf("C", "D", "E", "F", "G", "A", "B")
+    private val FIXED_SOLFEGE = arrayOf("Do", "Re", "Mi", "Fa", "Sol", "La", "Si")
+    private val MOVABLE_SHARP_CHROMATIC = arrayOf("Do", "Di", "Re", "Ri", "Mi", "Fa", "Fi", "Sol", "Si", "La", "Li", "Ti")
+    private val MOVABLE_FLAT_CHROMATIC = arrayOf("Do", "Ra", "Re", "Me", "Mi", "Fa", "Se", "Sol", "Le", "La", "Te", "Ti")
+    private val MOVABLE_SHARP_SYMBOL = arrayOf("Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si")
+    private val MOVABLE_FLAT_SYMBOL = arrayOf("Do", "Reb", "Re", "Mib", "Mi", "Fa", "Solb", "Sol", "Lab", "La", "Sib", "Si")
 
     /**
-     * Formats a MIDI pitch using the active key signature (flats in flat keys, sharps in sharp keys,
-     * plus proper enharmonic spellings like E#, B#, Cb, Fb in 6/7-accidental keys).
+     * Formats a MIDI pitch using the active key signature and selected note naming scheme
+     * (Anglo letters, Fixed Do, or Movable Do with configurable minor tonic & accidental style).
      */
-    fun formatNoteName(midiPitch: Int, sharpsFlats: Int): String {
+    fun formatNoteName(
+        midiPitch: Int,
+        sharpsFlats: Int,
+        isMinor: Boolean = false,
+        options: NoteNamingOptions = NoteNamingOptions(),
+    ): String {
         val (octave, diatonicOffset, accidental) = spellLetterAndAccidental(midiPitch, sharpsFlats)
         val accSymbol = when {
             accidental > 0 -> "#"
             accidental < 0 -> "b"
             else -> ""
         }
-        return "${LETTERS[diatonicOffset]}$accSymbol$octave"
+        return when (options.scheme) {
+            NoteNamingScheme.ANGLO -> "${LETTERS[diatonicOffset]}$accSymbol$octave"
+            NoteNamingScheme.FIXED_DO -> "${FIXED_SOLFEGE[diatonicOffset]}$accSymbol$octave"
+            NoteNamingScheme.MOVABLE_DO -> {
+                val majorTonicPc = ((sharpsFlats * 7) % 12 + 12) % 12
+                val doPc = if (isMinor && options.minorMode == MovableDoMinorMode.DO_BASED) {
+                    (majorTonicPc + 9) % 12
+                } else {
+                    majorTonicPc
+                }
+                val relPc = ((midiPitch.coerceIn(0, 127) % 12) - doPc + 12) % 12
+                val table = when (options.accidentalStyle) {
+                    SolfegeAccidentalStyle.CHROMATIC ->
+                        if (accidental < 0) MOVABLE_FLAT_CHROMATIC else MOVABLE_SHARP_CHROMATIC
+                    SolfegeAccidentalStyle.SYMBOLS ->
+                        if (accidental < 0) MOVABLE_FLAT_SYMBOL else MOVABLE_SHARP_SYMBOL
+                }
+                table[relPc]
+            }
+        }
     }
 
     /**

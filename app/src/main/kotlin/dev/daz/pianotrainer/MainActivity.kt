@@ -122,6 +122,21 @@ class MainActivity : ComponentActivity() {
             var twoFingerQuickSettings by remember { mutableStateOf(prefsRepository.loadGestureTwoFingerQuickSettings()) }
             var longPressQuickSettings by remember { mutableStateOf(prefsRepository.loadGestureLongPressQuickSettings()) }
             var longPressFingering by remember { mutableStateOf(prefsRepository.loadGestureLongPressFingering()) }
+            var noteNamingOptions by remember {
+                mutableStateOf(
+                    dev.daz.pianotrainer.score.NoteNamingOptions(
+                        scheme = runCatching {
+                            dev.daz.pianotrainer.score.NoteNamingScheme.valueOf(prefsRepository.loadNoteNamingScheme())
+                        }.getOrDefault(dev.daz.pianotrainer.score.NoteNamingScheme.ANGLO),
+                        minorMode = runCatching {
+                            dev.daz.pianotrainer.score.MovableDoMinorMode.valueOf(prefsRepository.loadMovableDoMinorMode())
+                        }.getOrDefault(dev.daz.pianotrainer.score.MovableDoMinorMode.LA_BASED),
+                        accidentalStyle = runCatching {
+                            dev.daz.pianotrainer.score.SolfegeAccidentalStyle.valueOf(prefsRepository.loadSolfegeAccidentalStyle())
+                        }.getOrDefault(dev.daz.pianotrainer.score.SolfegeAccidentalStyle.SYMBOLS),
+                    ),
+                )
+            }
 
             LaunchedEffect(Unit) {
                 val loadedScores = withContext(Dispatchers.IO) { scoreRepository.listScores() }
@@ -463,6 +478,7 @@ class MainActivity : ComponentActivity() {
                                     twoFingerQuickSettingsEnabled = twoFingerQuickSettings,
                                     longPressQuickSettingsEnabled = longPressQuickSettings,
                                     longPressFingeringEnabled = longPressFingering,
+                                    noteNamingOptions = noteNamingOptions,
                                     darkSheetMusic = darkSheetMusic,
                                     onToggleDarkSheetMusic = {
                                         val next = !darkSheetMusic
@@ -561,6 +577,13 @@ class MainActivity : ComponentActivity() {
                         onDarkSheetMusicChange = { next ->
                             darkSheetMusic = next
                             prefsRepository.saveDarkSheetMusic(next)
+                        },
+                        noteNamingOptions = noteNamingOptions,
+                        onNoteNamingOptionsChange = { next ->
+                            noteNamingOptions = next
+                            prefsRepository.saveNoteNamingScheme(next.scheme.name)
+                            prefsRepository.saveMovableDoMinorMode(next.minorMode.name)
+                            prefsRepository.saveSolfegeAccidentalStyle(next.accidentalStyle.name)
                         },
                         onDismiss = { showGlobalSettings = false },
                     )
