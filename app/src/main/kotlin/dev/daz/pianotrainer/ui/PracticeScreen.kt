@@ -661,6 +661,10 @@ fun PracticeScreen(
                 PracticeLiveBottomDock(
                     midiManager = midiManager,
                     snapshot = snapshot,
+                    sharpsFlats = remember(score, activeTick) {
+                        val t = activeTick ?: 0L
+                        (score.keySignatures.lastOrNull { it.tick <= t } ?: score.initialKeySignature).sharpsFlats
+                    },
                 )
             }
             AnimatedVisibility(
@@ -931,6 +935,7 @@ fun PracticeScreen(
 private fun PracticeLiveBottomDock(
     midiManager: MidiConnectionManager,
     snapshot: dev.daz.pianotrainer.score.PracticeSnapshot,
+    sharpsFlats: Int = 0,
 ) {
     val activeNotes by midiManager.activeNotes.collectAsState()
     val sustainPedal by midiManager.sustainPedal.collectAsState()
@@ -939,6 +944,7 @@ private fun PracticeLiveBottomDock(
             snapshot = snapshot,
             activePitches = activeNotes.keys,
             sustainPedal = sustainPedal,
+            sharpsFlats = sharpsFlats,
         )
 
         PianoKeyboardView(

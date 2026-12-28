@@ -1032,11 +1032,24 @@ private fun GrandStaffSystemRow(
                 if (isActive && activeWrongPitches.isNotEmpty()) {
                     for (wrongPitch in activeWrongPitches) {
                         val wrongClef = if (wrongPitch < 60) StaffClef.BASS else StaffClef.TREBLE
+                        val shift = if (wrongClef == StaffClef.TREBLE) trebleShift else bassShift
                         val spelled = NotationMapper.spellPitch(wrongPitch, mKeySig.sharpsFlats)
-                        val wy = yForDiatonic(spelled.diatonicIndex, wrongClef)
-                        for (lPos in NotationMapper.ledgerLinePositions(spelled.diatonicIndex, wrongClef)) {
+                        val drawDiatonic = spelled.diatonicIndex + shift
+                        val wy = yForDiatonic(drawDiatonic, wrongClef)
+                        for (lPos in NotationMapper.ledgerLinePositions(drawDiatonic, wrongClef)) {
                             val ly = yForDiatonic(lPos, wrongClef)
                             drawLine(palette.noteWrong.copy(alpha = 0.85f), Offset(x - noteRx * 1.55f, ly), Offset(x + noteRx * 1.55f, ly), strokeWidth = 1.9f)
+                        }
+                        if (spelled.showAccidental) {
+                            accidentalPaint.textSize = if (hasBravura) staffSpacing * 3.7f else staffSpacing * 1.7f
+                            accidentalPaint.color = palette.noteWrong.toArgb()
+                            val sym = when {
+                                spelled.accidental > 0 -> sharpGlyph
+                                spelled.accidental < 0 -> flatGlyph
+                                else -> naturalGlyph
+                            }
+                            val ayOff = if (hasBravura) 0f else staffSpacing * 0.5f
+                            drawContext.canvas.nativeCanvas.drawText(sym, x - noteRx * 1.95f, wy + ayOff, accidentalPaint)
                         }
                         drawNotehead(Offset(x, wy), noteRx, noteRy, palette.noteWrong, palette.background, hollow = false, tilted = true)
                     }

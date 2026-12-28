@@ -387,6 +387,25 @@ object NotationMapper {
         )
     }
 
+    private val LETTERS = arrayOf("C", "D", "E", "F", "G", "A", "B")
+
+    /**
+     * Formats a MIDI pitch using the active key signature (flats in flat keys, sharps in sharp keys).
+     */
+    fun formatNoteName(midiPitch: Int, sharpsFlats: Int): String {
+        val clamped = midiPitch.coerceIn(0, 127)
+        val octave = (clamped / 12) - 1
+        val pc = clamped % 12
+        val map = if (sharpsFlats < 0) FLAT_MAP else SHARP_MAP
+        val (diatonicOffset, accidental) = map[pc]
+        val accSymbol = when {
+            accidental > 0 -> "#"
+            accidental < 0 -> "b"
+            else -> ""
+        }
+        return "${LETTERS[diatonicOffset]}$accSymbol$octave"
+    }
+
     /**
      * Returns the accidental implied by the key signature for a given diatonic letter (C=0..B=6).
      */

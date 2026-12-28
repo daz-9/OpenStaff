@@ -75,6 +75,7 @@ import dev.daz.pianotrainer.audio.PianoVoice
 import dev.daz.pianotrainer.midi.MidiConstants
 import dev.daz.pianotrainer.score.ChordDetector
 import dev.daz.pianotrainer.score.DurationSummary
+import dev.daz.pianotrainer.score.NotationMapper
 import dev.daz.pianotrainer.score.NoteEvent
 import dev.daz.pianotrainer.score.PracticeHandFilter
 import dev.daz.pianotrainer.score.PracticeSnapshot
@@ -618,6 +619,7 @@ internal fun PracticeBottomReadout(
     snapshot: PracticeSnapshot,
     activePitches: Set<Int> = emptySet(),
     sustainPedal: Int,
+    sharpsFlats: Int = 0,
 ) {
     Row(
         modifier = Modifier
@@ -629,12 +631,16 @@ internal fun PracticeBottomReadout(
         val expectedText = if (snapshot.expectedPitches.isEmpty()) {
             "Complete"
         } else {
-            "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") { MidiConstants.noteName(it) }
+            "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
+                NotationMapper.formatNoteName(it, sharpsFlats)
+            }
         }
         val wrongText = if (snapshot.wrongPitches.isEmpty()) {
             ""
         } else {
-            "   ·   Wrong: " + snapshot.wrongPitches.sorted().joinToString(" ") { MidiConstants.noteName(it) }
+            "   ·   Wrong: " + snapshot.wrongPitches.sorted().joinToString(" ") {
+                NotationMapper.formatNoteName(it, sharpsFlats)
+            }
         }
         val heldLabel = if (activePitches.size >= 2) ChordDetector.detect(activePitches) else null
         FlowRow(
