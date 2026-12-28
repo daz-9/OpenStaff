@@ -1,0 +1,5 @@
+- Fixed wrong ghost notes omitting accidentals and 8va/8vb shifts; bottom readout now spells in the active key signature
+- Added Chord Timing Window slider (Off-500 ms) in Global Settings and 250 ms wait-for-note guard
+- Added MuseScore 2.x (.mscz/.mscx) import support
+- Added wide-meter (12/8, 9/8, 6/4) layout, density-aware system breaking, accidental staggering, and dedicated pedal lane
+- Added Android AudioFocus handling and top-bar Reset button (tap = bar/loop start, double-tap = beginning)
