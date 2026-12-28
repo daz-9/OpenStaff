@@ -34,6 +34,7 @@ import dev.daz.pianotrainer.score.Score
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DrillsDialog(
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onStartDrill: (Score) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -69,11 +70,18 @@ fun DrillsDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         DrillGenerator.ROOT_NAMES.forEachIndexed { idx, name ->
+                            val chipLabel = if (noteNamingOptions.scheme == dev.daz.pianotrainer.score.NoteNamingScheme.FIXED_DO) {
+                                dev.daz.pianotrainer.score.NotationMapper
+                                    .formatNoteName(60 + idx, if (idx in setOf(1, 3, 8, 10)) -1 else 0, false, noteNamingOptions)
+                                    .trimEnd { it.isDigit() || it == '-' }
+                            } else {
+                                name
+                            }
                             FilterChip(
                                 selected = rootPc == idx,
                                 onClick = { rootPc = idx },
                                 shape = RoundedCornerShape(14.dp),
-                                label = { Text(name) },
+                                label = { Text(chipLabel) },
                             )
                         }
                     }

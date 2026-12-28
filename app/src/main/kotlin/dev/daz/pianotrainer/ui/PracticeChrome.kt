@@ -644,7 +644,11 @@ internal fun PracticeBottomReadout(
                 NotationMapper.formatNoteName(it, sharpsFlats, isMinor, noteNamingOptions)
             }
         }
-        val heldLabel = if (activePitches.size >= 2) ChordDetector.detect(activePitches) else null
+        val heldLabel = if (activePitches.size >= 2) {
+            ChordDetector.detect(activePitches, sharpsFlats, isMinor, noteNamingOptions)
+        } else {
+            null
+        }
         FlowRow(
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -722,6 +726,9 @@ internal fun SustainPedalIndicator(
 internal fun EditFingeringDialog(
     note: NoteEvent,
     currentFingering: Int?,
+    sharpsFlats: Int = 0,
+    isMinor: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onSelectFingering: (Int) -> Unit,
     onClearFingering: () -> Unit,
     onDismiss: () -> Unit,
@@ -731,7 +738,11 @@ internal fun EditFingeringDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         titleContentColor = MaterialTheme.colorScheme.onSurface,
         textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        title = { Text("Edit Fingering · ${MidiConstants.noteName(note.pitch)}") },
+        title = {
+            Text(
+                "Edit Fingering · ${NotationMapper.formatNoteName(note.pitch, sharpsFlats, isMinor, noteNamingOptions)}",
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(

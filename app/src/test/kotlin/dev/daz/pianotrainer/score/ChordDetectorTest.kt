@@ -58,4 +58,17 @@ class ChordDetectorTest {
         // With A in bass, it should report Am7
         assertEquals("Am7", ChordDetector.detect(listOf(57, 60, 64, 67)))
     }
+
+    @Test
+    fun formatsChordsInFixedAndMovableDo() {
+        val fixed = NoteNamingOptions(scheme = NoteNamingScheme.FIXED_DO)
+        assertEquals("Domaj7", ChordDetector.detect(listOf(60, 64, 67, 71), options = fixed))
+        assertEquals("Do/Mi", ChordDetector.detect(listOf(52, 60, 67), options = fixed))
+
+        // In G major (1#): G major chord (67, 71, 74) is "Do" in Movable Do.
+        val movable = NoteNamingOptions(scheme = NoteNamingScheme.MOVABLE_DO)
+        assertEquals("Do", ChordDetector.detect(listOf(67, 71, 74), sharpsFlats = 1, options = movable))
+        // D7 in G major is "Sol7".
+        assertEquals("Sol7", ChordDetector.detect(listOf(62, 66, 69, 72), sharpsFlats = 1, options = movable))
+    }
 }

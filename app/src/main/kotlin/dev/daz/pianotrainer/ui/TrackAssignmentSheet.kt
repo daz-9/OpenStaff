@@ -44,6 +44,7 @@ fun TrackAssignmentSheet(
     score: Score,
     assignments: Map<Int, HandAssignment>,
     splitPoint: Int,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onAssign: (trackIndex: Int, hand: HandAssignment) -> Unit,
     onSplitPointChange: (Int) -> Unit,
     onDismiss: () -> Unit,
@@ -148,8 +149,13 @@ fun TrackAssignmentSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    val splitOpts = if (noteNamingOptions.scheme == dev.daz.pianotrainer.score.NoteNamingScheme.MOVABLE_DO) {
+                        noteNamingOptions.copy(scheme = dev.daz.pianotrainer.score.NoteNamingScheme.FIXED_DO)
+                    } else {
+                        noteNamingOptions
+                    }
                     Text(
-                        text = MidiConstants.noteName(splitPoint),
+                        text = dev.daz.pianotrainer.score.NotationMapper.formatNoteName(splitPoint, 0, false, splitOpts),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary,
                     )

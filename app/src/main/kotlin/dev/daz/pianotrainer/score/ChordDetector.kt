@@ -49,14 +49,26 @@ object ChordDetector {
      * Returns a compact label describing the held MIDI pitches, e.g.
      * "C", "Major 3rd", "Cmaj7", or "C/E" (inversion), or null if empty.
      */
-    fun detect(pitches: Collection<Int>): String? {
+    fun detect(
+        pitches: Collection<Int>,
+        sharpsFlats: Int = 0,
+        isMinor: Boolean = false,
+        options: NoteNamingOptions = NoteNamingOptions(),
+    ): String? {
         if (pitches.isEmpty()) return null
         val sorted = pitches.map { it.coerceIn(0, 127) }.distinct().sorted()
         val bassPc = sorted.first() % 12
         val pcs = sorted.map { it % 12 }.distinct()
 
+        fun pcName(pc: Int): String {
+            if (options.scheme == NoteNamingScheme.ANGLO) return NOTE_NAMES[pc]
+            val midi = 60 + pc
+            val raw = NotationMapper.formatNoteName(midi, sharpsFlats, isMinor, options)
+            return raw.trimEnd { it.isDigit() || it == '-' }
+        }
+
         if (pcs.size == 1) {
-            return if (sorted.size == 1) NOTE_NAMES[bassPc] else "${NOTE_NAMES[bassPc]} (Octave)"
+            return if (sorted.size == 1) pcName(bassPc) else "${pcName(bassPc)} (Octave)"
         }
 
         if (sorted.size == 2) {
@@ -66,7 +78,7 @@ object ChordDetector {
                 semitones % 12 == 0 -> "${semitones / 12} Octaves"
                 else -> INTERVAL_NAMES[semitones % 12]?.let { "Compound $it" }
             }
-            return interval ?: "${NOTE_NAMES[bassPc]}–${NOTE_NAMES[sorted[1] % 12]}"
+            return interval ?: "${pcName(bassPc)}–${pcName(sorted[1] % 12)}"
         }
 
         val pcSet = pcs.toSet()
@@ -77,12 +89,12 @@ object ChordDetector {
             val transposed = pcSet.map { (it - root + 12) % 12 }.toSet()
             for ((template, suffix) in CHORD_TEMPLATES) {
                 if (template.size == pcSet.size && transposed == template) {
-                    val base = "${NOTE_NAMES[root]}$suffix"
-                    return if (root == bassPc) base else "$base/${NOTE_NAMES[bassPc]}"
+                    val base = "${pcName(root)}$suffix"
+                    return if (root == bassPc) base else "$base/${pcName(bassPc)}"
                 }
             }
         }
 
-        return pcs.joinToString("-") { NOTE_NAMES[it] }
+        return pcs.joinToString("-") { pcName(it) }
     }
 }

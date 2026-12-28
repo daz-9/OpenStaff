@@ -793,6 +793,7 @@ fun PracticeScreen(
             score = score,
             assignments = trackAssignments,
             splitPoint = splitPoint,
+            noteNamingOptions = noteNamingOptions,
             onAssign = { trackIdx, hand ->
                 trackAssignments = trackAssignments + (trackIdx to hand)
             },
@@ -804,13 +805,16 @@ fun PracticeScreen(
     if (showInsightsSheet) {
         val summary = remember(insightsVersion) { insightsTracker.summary() }
         val crossPiece = remember(insightsVersion) { historyRepository.loadCrossPieceSummary() }
-        val coachReport = remember(summary, score) {
-            PracticeCoach.analyze(summary, score.initialKeySignature)
+        val coachReport = remember(summary, score, noteNamingOptions) {
+            PracticeCoach.analyze(summary, score.initialKeySignature, noteNamingOptions)
         }
         TroubleSpotsSheet(
             summary = summary,
             crossPiece = crossPiece,
             coachReport = coachReport,
+            sharpsFlats = score.initialKeySignature.sharpsFlats,
+            isMinor = score.initialKeySignature.isMinor,
+            noteNamingOptions = noteNamingOptions,
             onApplyPrescription = { rx ->
                 handFilter = rx.suggestedHand
                 engine.setHandFilter(rx.suggestedHand)
@@ -866,6 +870,7 @@ fun PracticeScreen(
             onSendNoteOff = { pitch -> midiManager.sendNoteOff(pitch) },
             onSendAllNotesOff = { midiManager.sendAllNotesOff() },
             initialVoice = pianoVoice,
+            noteNamingOptions = noteNamingOptions,
             onVoiceChange = { next ->
                 pianoVoice = next
                 globalPrefs.savePianoVoice(next.name)
@@ -901,9 +906,13 @@ fun PracticeScreen(
     editingFingeringNote?.let { note ->
         val overrideKey = "${note.trackIndex}:${note.startTick}:${note.pitch}"
         val currentOverride = fingeringOverrides[overrideKey] ?: note.fingering
+        val noteKeySig = score.keySignatures.lastOrNull { it.tick <= note.startTick } ?: score.initialKeySignature
         EditFingeringDialog(
             note = note,
             currentFingering = currentOverride,
+            sharpsFlats = noteKeySig.sharpsFlats,
+            isMinor = noteKeySig.isMinor,
+            noteNamingOptions = noteNamingOptions,
             onSelectFingering = { f ->
                 val updated = fingeringOverrides + (overrideKey to f)
                 fingeringOverrides = updated
@@ -978,6 +987,7 @@ private fun PracticeLiveBottomDock(
             activeNotes = activeNotes,
             expectedNotes = snapshot.expectedPitches,
             wrongNotes = snapshot.wrongPitches,
+            noteNamingOptions = noteNamingOptions,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp)

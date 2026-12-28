@@ -121,6 +121,7 @@ fun RecordingsSheet(
     onSendNoteOff: (pitch: Int) -> Unit = {},
     onSendAllNotesOff: () -> Unit = {},
     initialVoice: PianoVoice = PianoVoice.PF_SALAMANDER,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onVoiceChange: (PianoVoice) -> Unit = {},
     onRename: (recording: StoredRecording, newName: String) -> Unit,
     onExport: (recording: StoredRecording, destinationUri: android.net.Uri) -> Unit,
@@ -290,10 +291,17 @@ fun RecordingsSheet(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            val previewOpts = if (noteNamingOptions.scheme == dev.daz.pianotrainer.score.NoteNamingScheme.MOVABLE_DO) {
+                                noteNamingOptions.copy(scheme = dev.daz.pianotrainer.score.NoteNamingScheme.FIXED_DO)
+                            } else {
+                                noteNamingOptions
+                            }
                             val heldText = if (previewActiveNotes.isEmpty()) {
                                 "—"
                             } else {
-                                previewActiveNotes.keys.sorted().joinToString(" ") { MidiConstants.noteName(it) }
+                                previewActiveNotes.keys.sorted().joinToString(" ") {
+                                    dev.daz.pianotrainer.score.NotationMapper.formatNoteName(it, 0, false, previewOpts)
+                                }
                             }
                             Text(
                                 text = "${formatDuration(previewElapsedSec)} / ${formatDuration(activeRec.durationSec)} · $heldText",

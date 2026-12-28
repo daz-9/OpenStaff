@@ -125,6 +125,7 @@ fun ScoreLibraryScreen(
     onDeleteScore: (StoredScoreEntry) -> Unit,
     onOpenMidiSheet: () -> Unit,
     onOpenGlobalSettings: () -> Unit = {},
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onStartDrill: (Score) -> Unit = {},
 ) {
     val connectedDevice by midiManager.connectedDevice.collectAsState()
@@ -648,6 +649,7 @@ fun ScoreLibraryScreen(
 
     if (showDrillsDialog) {
         DrillsDialog(
+            noteNamingOptions = noteNamingOptions,
             onStartDrill = { drillScore ->
                 showDrillsDialog = false
                 onStartDrill(drillScore)

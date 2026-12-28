@@ -37,6 +37,7 @@ fun PianoKeyboardView(
     modifier: Modifier = Modifier,
     expectedNotes: Set<Int> = emptySet(),
     wrongNotes: Set<Int> = emptySet(),
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
 ) {
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -101,8 +102,13 @@ fun PianoKeyboardView(
                         note == 60 -> ExpectedKey.toArgb()
                         else -> OctaveLabelMuted.toArgb()
                     }
+                    val cLabel = if (noteNamingOptions.scheme == dev.daz.pianotrainer.score.NoteNamingScheme.FIXED_DO) {
+                        "Do$octave"
+                    } else {
+                        "C$octave"
+                    }
                     drawContext.canvas.nativeCanvas.drawText(
-                        "C$octave",
+                        cLabel,
                         x + whiteKeyWidth / 2f,
                         whiteKeyHeight - 10f,
                         labelPaint,

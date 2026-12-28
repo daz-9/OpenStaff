@@ -43,6 +43,7 @@ object PracticeCoach {
     fun analyze(
         summary: TroubleSpotsSummary,
         keySignature: KeySigChange,
+        noteNamingOptions: NoteNamingOptions = NoteNamingOptions(),
     ): CoachReport {
         if (summary.totalMisses == 0 && summary.transitions.isEmpty() && summary.chordIssues.isEmpty()) {
             return CoachReport(diagnoses = emptyList(), prescription = null)
@@ -59,10 +60,22 @@ object PracticeCoach {
         val accidentalCount = accidentalSlips.sumOf { it.count }
         if (accidentalCount >= 2) {
             val example = accidentalSlips.first()
+            val pressedLabel = NotationMapper.formatNoteName(
+                example.pressedPitch,
+                keySignature.sharpsFlats,
+                keySignature.isMinor,
+                noteNamingOptions,
+            )
+            val expectedLabel = NotationMapper.formatNoteName(
+                example.expectedPitch,
+                keySignature.sharpsFlats,
+                keySignature.isMinor,
+                noteNamingOptions,
+            )
             diagnoses.add(
                 CoachDiagnosis(
                     title = "Watch accidentals / key signature ($keyLabel)",
-                    detail = "$accidentalCount misses were half-step slips (e.g. ${MidiConstants.noteName(example.pressedPitch)} instead of ${MidiConstants.noteName(example.expectedPitch)}).",
+                    detail = "$accidentalCount misses were half-step slips (e.g. $pressedLabel instead of $expectedLabel).",
                 ),
             )
         }

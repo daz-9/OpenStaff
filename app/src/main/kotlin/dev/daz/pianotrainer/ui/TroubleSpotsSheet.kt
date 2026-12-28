@@ -44,6 +44,9 @@ fun TroubleSpotsSheet(
     summary: TroubleSpotsSummary,
     crossPiece: CrossPieceSummary = CrossPieceSummary(),
     coachReport: CoachReport,
+    sharpsFlats: Int = 0,
+    isMinor: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     onApplyPrescription: (PracticePrescription) -> Unit,
     onLoopRange: (IntRange) -> Unit,
     onClearStats: () -> Unit,
@@ -196,7 +199,7 @@ fun TroubleSpotsSheet(
                                 if (crossPiece.topSubstitutions.isNotEmpty()) {
                                     val topSub = crossPiece.topSubstitutions.first()
                                     Text(
-                                        text = "Most common mix-up: ${topSub.label} (${topSub.count}×)",
+                                        text = "Most common mix-up: ${topSub.formatLabel(sharpsFlats, isMinor, noteNamingOptions)} (${topSub.count}×)",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.onSurfaceVariant,
                                     )
@@ -327,7 +330,7 @@ fun TroubleSpotsSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = sub.label,
+                                    text = sub.formatLabel(sharpsFlats, isMinor, noteNamingOptions),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontFamily = FontFamily.Monospace,
                                     color = colors.onSurface,
@@ -365,7 +368,7 @@ fun TroubleSpotsSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = ch.label,
+                                        text = ch.formatLabel(sharpsFlats, isMinor, noteNamingOptions),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontFamily = FontFamily.Monospace,
                                         color = colors.onSurface,

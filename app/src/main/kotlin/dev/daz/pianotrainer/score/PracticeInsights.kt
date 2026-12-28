@@ -8,7 +8,17 @@ data class NoteSubstitution(
     val count: Int,
 ) {
     val label: String
-        get() = "Expected ${MidiConstants.noteName(expectedPitch)} → pressed ${MidiConstants.noteName(pressedPitch)}"
+        get() = formatLabel()
+
+    fun formatLabel(
+        sharpsFlats: Int = 0,
+        isMinor: Boolean = false,
+        options: NoteNamingOptions = NoteNamingOptions(),
+    ): String {
+        val exp = NotationMapper.formatNoteName(expectedPitch, sharpsFlats, isMinor, options)
+        val prs = NotationMapper.formatNoteName(pressedPitch, sharpsFlats, isMinor, options)
+        return "Expected $exp → pressed $prs"
+    }
 }
 
 data class TransitionInsight(
@@ -36,7 +46,13 @@ data class ChordInsight(
     val avgHesitationMs: Long,
 ) {
     val label: String
-        get() = "Bar $measureNumber · ${pitches.sorted().joinToString(" ") { MidiConstants.noteName(it) }}"
+        get() = formatLabel()
+
+    fun formatLabel(
+        sharpsFlats: Int = 0,
+        isMinor: Boolean = false,
+        options: NoteNamingOptions = NoteNamingOptions(),
+    ): String = "Bar $measureNumber · ${pitches.sorted().joinToString(" ") { NotationMapper.formatNoteName(it, sharpsFlats, isMinor, options) }}"
 }
 
 data class TroubleSpotsSummary(

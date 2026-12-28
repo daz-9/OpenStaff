@@ -418,6 +418,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenMidiSheet = { showMidiSheet = true },
                             onOpenGlobalSettings = { showGlobalSettings = true },
+                            noteNamingOptions = noteNamingOptions,
                             onStartDrill = { drillScore ->
                                 scoreOpenOrigin = TransformOrigin.Center
                                 activeScore = "__drill_${drillScore.title.hashCode()}__" to drillScore
