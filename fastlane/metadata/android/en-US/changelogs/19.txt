@@ -1,7 +1,6 @@
-- Fix modal key signatures for Dorian and Mixolydian drills and enharmonic spellings (E#, B#, Cb, Fb) in 6/7-accidental keys.
-- Fix BLE-MIDI auto-reconnect self-cancellation, async open callback race, USB hot-plug output-port check, parser thread safety, and API 29-30 scan permission.
-- Fix incoming ACTION_VIEW/ACTION_SEND imports self-cancelling in LaunchedEffect.
-- Fix Tempo Mode live hand/loop step tracking, double-step skip on MIDI hits, empty-hand stop state, and Play restart from end.
-- Fix PracticeHistory and FolderRepository thread-safe persistence with unique temp files.
-- Fix Fur Elise RH rhythm/barline alignment, MuseScore volta closing leak and MS 3/4 slur end targeting, and MusicXML multi-part staff collision and non-primary directions.
-- Fix Pentatonic/Blues arpeggios, AutoFingering BOTH-hand split, buildMeasures trailing empty bar, AudioTrack flush, FreeverbEffect thread safety, carryover wrong notes, and Escape key handling.
+- Fixed Dorian/Mixolydian key signatures and E#, B#, Cb, Fb spellings
+- Fixed BLE-MIDI auto-reconnect, async open race, and Android 10-11 scan permission
+- Fixed incoming file imports cancelling before finishing
+- Fixed Tempo Mode hand/loop tracking, double-step skips, empty-hand stop, and Play restart
+- Fixed Fur Elise rhythm, MuseScore volta/slur parsing, and MusicXML multi-part staves
+- Fixed thread-safe history/folder saving, AudioTrack flush, and Escape key handling

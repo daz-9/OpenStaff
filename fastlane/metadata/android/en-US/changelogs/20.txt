@@ -1,0 +1,6 @@
+- Fixed sharp root names in scale drill titles to match sharp key signatures
+- Fixed written repeat barlines skipped when a closing bar has no active notes
+- Fixed chord trouble spots not persisting across sessions and unreachable coach advice
+- Fixed MusicXML <notations><tied/> fallback when <tie/> is missing
+- Fixed BLE-MIDI reconnect overlap, All count in library, and tight repeated-note previews
+- Fixed PracticeScreen resetting cleanly when opening a new score from an intent
