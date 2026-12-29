@@ -43,7 +43,10 @@ object DrillGenerator {
     private val MAJOR_KEY_SF = intArrayOf(0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5)
     private const val TPQ = 480
 
-    fun build(config: DrillConfig): Score {
+    fun build(
+        config: DrillConfig,
+        noteNamingOptions: NoteNamingOptions = NoteNamingOptions(),
+    ): Score {
         val rootPc = config.rootPitchClass.coerceIn(0, 11)
         val octaves = config.octaves.coerceIn(1, 2)
         val rhRoot = 60 + rootPc // C4..B4
@@ -103,7 +106,18 @@ object DrillGenerator {
             }
         }
 
-        val displayRoot = if (keySf > 0) SHARP_ROOT_NAMES[rootPc] else ROOT_NAMES[rootPc]
+        val displayRoot = if (noteNamingOptions.scheme == NoteNamingScheme.FIXED_DO) {
+            NotationMapper.formatNoteName(
+                midiPitch = 60 + rootPc,
+                sharpsFlats = keySf,
+                isMinor = config.mode.isMinor,
+                options = noteNamingOptions,
+            ).trimEnd { it.isDigit() || it == '-' }
+        } else if (keySf > 0) {
+            SHARP_ROOT_NAMES[rootPc]
+        } else {
+            ROOT_NAMES[rootPc]
+        }
         return Score(
             title = "$displayRoot ${config.mode.label} · ${config.pattern.label}",
             smfFormat = 1,

@@ -97,5 +97,12 @@ class DrillGeneratorTest {
         )
         assertEquals(6, ebMinor.initialKeySignature.sharpsFlats)
         assertTrue(ebMinor.title.startsWith("D# "))
+
+        // Fixed Do formats the generated drill title with solfege root names.
+        val fixedDoDrill = DrillGenerator.build(
+            config = DrillConfig(rootPitchClass = 7, mode = DrillMode.MAJOR, pattern = DrillPattern.SCALE, octaves = 1, hands = DrillHands.RIGHT),
+            noteNamingOptions = NoteNamingOptions(scheme = NoteNamingScheme.FIXED_DO),
+        )
+        assertEquals("Sol Major · Scale", fixedDoDrill.title)
     }
 }

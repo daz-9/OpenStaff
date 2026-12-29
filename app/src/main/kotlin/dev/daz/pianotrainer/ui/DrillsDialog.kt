@@ -157,13 +157,14 @@ fun DrillsDialog(
             Button(
                 onClick = {
                     val drillScore = DrillGenerator.build(
-                        DrillConfig(
+                        config = DrillConfig(
                             rootPitchClass = rootPc,
                             mode = mode,
                             pattern = pattern,
                             octaves = octaves,
                             hands = hands,
                         ),
+                        noteNamingOptions = noteNamingOptions,
                     )
                     onStartDrill(drillScore)
                 },
