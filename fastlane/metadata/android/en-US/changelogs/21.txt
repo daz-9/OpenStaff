@@ -1,0 +1,4 @@
+- Added Note Naming setting in Global Settings: Letter, Fixed Do, and Movable Do
+- Added Movable Do options for minor-key tonic (La-based / Do-based) and chromatic syllables (#/b or Di/Me)
+- Applied note naming across readouts, live chord detector, keyboard labels (Do2-Do7 in Fixed Do), fingering dialog, split point, recordings preview, Trouble Spots, Practice Coach, and Drills
+- Formatted generated drill titles using Fixed Do when selected
