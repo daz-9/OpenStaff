@@ -72,6 +72,8 @@ class PracticeTopBarTest {
         composeRule.onNodeWithContentDescription(
             "Reset to start of bar. Double tap to reset to beginning of piece.",
         ).assertIsDisplayed().performClick()
+        // combinedClickable waits for the double-tap timeout before invoking onClick (onResetBar).
+        composeRule.waitUntil(timeoutMillis = 1500L) { resetBarTapped }
         composeRule.onNodeWithText("Play").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Rec").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Tools").assertIsDisplayed().performClick()
