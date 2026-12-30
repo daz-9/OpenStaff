@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -640,14 +639,8 @@ fun PracticeScreen(
                     handleMeasureTap(bar)
                 },
                 onNoteLongPressed = { noteEvent -> editingFingeringNote = noteEvent },
-                onDoubleTap = {
+                onOpenQuickSettings = {
                     if (!isSelectingLoop) showQuickSettings = true
-                },
-                onTripleTap = { tappedBar ->
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    val startBar = tappedBar ?: snapshot.currentMeasure
-                    pendingLoopRange = activeLoopRange ?: (startBar..startBar)
-                    isSelectingLoop = true
                 },
                 twoFingerQuickSettingsEnabled = twoFingerQuickSettingsEnabled,
                 longPressQuickSettingsEnabled = longPressQuickSettingsEnabled,
@@ -658,10 +651,10 @@ fun PracticeScreen(
                     .clip(RoundedCornerShape(14.dp))
                     .border(
                         width = if (isSelectingLoop) 2.dp else 1.dp,
-                        color = when {
-                            isSelectingLoop -> Color(0xFFC98A00)
-                            darkSheetMusic -> Color(0xFF2B3240)
-                            else -> Color(0xFFD6D1C7)
+                        color = if (isSelectingLoop) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
                         },
                         shape = RoundedCornerShape(14.dp),
                     ),

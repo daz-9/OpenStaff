@@ -225,8 +225,13 @@ class MidiConnectionManager(context: Context) {
         }
         // Connect automatically if a USB MIDI device is already attached.
         if (_connectedDevice.value == null) {
-            @Suppress("DEPRECATION")
-            val existing = mm.devices.firstOrNull {
+            val devices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                mm.getDevicesForTransport(MidiManager.TRANSPORT_MIDI_BYTE_STREAM)
+            } else {
+                @Suppress("DEPRECATION")
+                mm.devices.toSet()
+            }
+            val existing = devices.firstOrNull {
                 it.type == MidiDeviceInfo.TYPE_USB && it.outputPortCount > 0
             }
             if (existing != null) {

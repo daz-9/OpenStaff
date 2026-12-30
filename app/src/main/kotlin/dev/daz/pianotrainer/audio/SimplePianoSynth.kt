@@ -7,6 +7,8 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.sin
@@ -115,6 +117,7 @@ class SimplePianoSynth(
     }
 
     fun setEngine(next: PianoSynthEngine) {
+        cancelAudition()
         engine.clear()
         effect.reset()
         engine = next
@@ -127,6 +130,15 @@ class SimplePianoSynth(
 
     private val running = AtomicBoolean(false)
     private val hasAudioFocus = AtomicBoolean(false)
+    private val auditionGeneration = AtomicLong(0L)
+    @Volatile
+    private var auditionThread: Thread? = null
+
+    private val accentClickSamples: FloatArray = buildClickSamples(sr, accent = true)
+    private val regularClickSamples: FloatArray = buildClickSamples(sr, accent = false)
+    private val accentClickPos = AtomicInteger(-1)
+    private val regularClickPos = AtomicInteger(-1)
+
     @Volatile
     private var duckGain: Float = 1.0f
     @Volatile
@@ -248,9 +260,21 @@ class SimplePianoSynth(
                     if (active) {
                         tailBlocks = (sr * 1.4f / frames).toInt().coerceAtLeast(16)
                     }
-                    if (active || tailBlocks > 0) {
-                        if (!active) tailBlocks--
-                        effect.process(left, right, frames)
+                    val hasAccentClick = accentClickPos.get() in accentClickSamples.indices
+                    val hasRegularClick = regularClickPos.get() in regularClickSamples.indices
+                    val hasClick = hasAccentClick || hasRegularClick
+                    if (active || tailBlocks > 0 || hasClick) {
+                        if (active || tailBlocks > 0) {
+                            if (!active) tailBlocks--
+                            effect.process(left, right, frames)
+                        } else {
+                            left.fill(0f)
+                            right.fill(0f)
+                        }
+                        if (hasClick) {
+                            mixClick(left, right, frames, accentClickSamples, accentClickPos)
+                            mixClick(left, right, frames, regularClickSamples, regularClickPos)
+                        }
                         val gain = duckGain.toDouble() * 0.94
                         for (i in 0 until frames) {
                             val l = tanh(left[i].toDouble() * gain)
@@ -316,10 +340,19 @@ class SimplePianoSynth(
         }
     }
 
+    private fun cancelAudition() {
+        auditionGeneration.incrementAndGet()
+        auditionThread?.interrupt()
+        auditionThread = null
+    }
+
     /**
      * Immediately stops all sounding notes and clears the reverb tail (e.g. when app backgrounds).
      */
     fun silenceImmediately() {
+        cancelAudition()
+        accentClickPos.set(-1)
+        regularClickPos.set(-1)
         engine.clear()
         effect.reset()
         flushAudioTrack()
@@ -333,70 +366,85 @@ class SimplePianoSynth(
     fun playAuditionChord() {
         if (!requestAudioFocusIfNeeded()) return
         if (!running.get()) start()
-        Thread({
+        val gen = auditionGeneration.incrementAndGet()
+        auditionThread?.interrupt()
+        val targetEngine = engine
+        val thread = Thread({
             val notes = intArrayOf(48, 60, 64, 67, 72)
-            engine.allNotesOff()
-            for (n in notes) {
-                engine.noteOn(n, 94)
-                runCatching { Thread.sleep(55L) }
-            }
-            runCatching { Thread.sleep(650L) }
-            for (n in notes) {
-                engine.noteOff(n)
+            try {
+                targetEngine.allNotesOff()
+                for (n in notes) {
+                    if (auditionGeneration.get() != gen || Thread.currentThread().isInterrupted) return@Thread
+                    targetEngine.noteOn(n, 94)
+                    Thread.sleep(55L)
+                }
+                Thread.sleep(650L)
+                if (auditionGeneration.get() == gen && !Thread.currentThread().isInterrupted) {
+                    for (n in notes) {
+                        targetEngine.noteOff(n)
+                    }
+                }
+            } catch (_: InterruptedException) {
+                // Superseded by a newer audition or cancelled
             }
         }, "VoiceAudition").apply {
             isDaemon = true
             start()
         }
+        auditionThread = thread
     }
 
     /**
-     * Plays a short crisp woodblock metronome click (~18ms) on a background AudioTrack write.
+     * Triggers a pre-rendered dry woodblock metronome click (~22 ms) mixed directly into the
+     * active stereo [AudioTrack] loop with zero per-beat thread or AudioTrack allocations.
      */
     fun playClick(accent: Boolean = false) {
         if (!requestAudioFocusIfNeeded()) return
-        Thread({
-            val clickSr = 44100
-            val len = (clickSr * 0.022).toInt()
-            val freq = if (accent) 1280.0 else 920.0
-            val pcm = ShortArray(len) { i ->
-                val env = exp(-i / (clickSr * 0.005))
-                val sample = sin(2.0 * PI * freq * i / clickSr) * env * if (accent) 0.52 else 0.34
-                (sample * Short.MAX_VALUE).toInt().toShort()
-            }
-            val track = runCatching {
-                AudioTrack.Builder()
-                    .setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build(),
-                    )
-                    .setAudioFormat(
-                        AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(clickSr)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build(),
-                    )
-                    .setBufferSizeInBytes(pcm.size * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-            }.getOrNull() ?: return@Thread
-            runCatching {
-                track.write(pcm, 0, pcm.size)
-                track.play()
-                Thread.sleep(32L)
-                track.stop()
-            }
-            runCatching { track.release() }
-        }, "MetronomeClick").apply {
-            isDaemon = true
-            start()
+        if (!running.get()) start()
+        if (accent) {
+            accentClickPos.set(0)
+        } else {
+            regularClickPos.set(0)
+        }
+    }
+
+    private fun mixClick(
+        left: FloatArray,
+        right: FloatArray,
+        frames: Int,
+        samples: FloatArray,
+        posRef: AtomicInteger,
+    ) {
+        val startPos = posRef.get()
+        if (startPos < 0 || startPos >= samples.size) return
+        val count = minOf(frames, samples.size - startPos)
+        for (i in 0 until count) {
+            val s = samples[startPos + i]
+            left[i] += s
+            right[i] += s
+        }
+        val nextPos = startPos + count
+        if (nextPos >= samples.size) {
+            posRef.compareAndSet(startPos, -1)
+        } else {
+            posRef.compareAndSet(startPos, nextPos)
+        }
+    }
+
+    private fun buildClickSamples(sampleRate: Int, accent: Boolean): FloatArray {
+        val len = (sampleRate * 0.022).toInt().coerceAtLeast(1)
+        val freq = if (accent) 1280.0 else 920.0
+        val amp = if (accent) 0.52 else 0.34
+        return FloatArray(len) { i ->
+            val env = exp(-i / (sampleRate * 0.005))
+            (sin(2.0 * PI * freq * i / sampleRate) * env * amp).toFloat()
         }
     }
 
     fun release() {
+        cancelAudition()
+        accentClickPos.set(-1)
+        regularClickPos.set(-1)
         abandonAudioFocus()
         if (!running.compareAndSet(true, false)) {
             engine.clear()

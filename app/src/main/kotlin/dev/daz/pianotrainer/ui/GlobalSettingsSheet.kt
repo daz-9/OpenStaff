@@ -1,6 +1,11 @@
 package dev.daz.pianotrainer.ui
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.score.MovableDoMinorMode
 import dev.daz.pianotrainer.score.NoteNamingOptions
@@ -87,7 +94,11 @@ fun SettingsGearButton(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 fun GlobalSettingsSheet(
     minHitVelocity: Int,
@@ -385,37 +396,50 @@ fun GlobalSettingsSheet(
                         )
                     }
                 }
-                if (noteNamingOptions.scheme == NoteNamingScheme.MOVABLE_DO) {
-                    Text(
-                        text = "Minor Key Tonic",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val minorModes = MovableDoMinorMode.entries
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        minorModes.forEachIndexed { idx, mode ->
-                            SegmentedButton(
-                                selected = noteNamingOptions.minorMode == mode,
-                                onClick = { onNoteNamingOptionsChange(noteNamingOptions.copy(minorMode = mode)) },
-                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = minorModes.size),
-                                label = { Text(mode.label) },
-                            )
+                val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntSize>()
+                val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                AnimatedVisibility(
+                    visible = noteNamingOptions.scheme == NoteNamingScheme.MOVABLE_DO,
+                    enter = expandVertically(animationSpec = spatialSpec) +
+                        fadeIn(animationSpec = effectsSpec),
+                    exit = shrinkVertically(animationSpec = spatialSpec) +
+                        fadeOut(animationSpec = effectsSpec),
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "Minor Key Tonic",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val minorModes = MovableDoMinorMode.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            minorModes.forEachIndexed { idx, mode ->
+                                SegmentedButton(
+                                    selected = noteNamingOptions.minorMode == mode,
+                                    onClick = { onNoteNamingOptionsChange(noteNamingOptions.copy(minorMode = mode)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = minorModes.size),
+                                    label = { Text(mode.label) },
+                                )
+                            }
                         }
-                    }
-                    Text(
-                        text = "Solfège Accidentals",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val accStyles = SolfegeAccidentalStyle.entries
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        accStyles.forEachIndexed { idx, style ->
-                            SegmentedButton(
-                                selected = noteNamingOptions.accidentalStyle == style,
-                                onClick = { onNoteNamingOptionsChange(noteNamingOptions.copy(accidentalStyle = style)) },
-                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = accStyles.size),
-                                label = { Text(style.label) },
-                            )
+                        Text(
+                            text = "Solfège Accidentals",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val accStyles = SolfegeAccidentalStyle.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            accStyles.forEachIndexed { idx, style ->
+                                SegmentedButton(
+                                    selected = noteNamingOptions.accidentalStyle == style,
+                                    onClick = { onNoteNamingOptionsChange(noteNamingOptions.copy(accidentalStyle = style)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = accStyles.size),
+                                    label = { Text(style.label) },
+                                )
+                            }
                         }
                     }
                 }
