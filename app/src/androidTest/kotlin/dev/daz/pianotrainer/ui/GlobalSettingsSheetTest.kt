@@ -1,5 +1,9 @@
 package dev.daz.pianotrainer.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -7,6 +11,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.daz.pianotrainer.score.MovableDoMinorMode
+import dev.daz.pianotrainer.score.NoteNamingOptions
+import dev.daz.pianotrainer.score.NoteNamingScheme
+import dev.daz.pianotrainer.score.SolfegeAccidentalStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -87,5 +95,56 @@ class GlobalSettingsSheetTest {
             .performScrollTo()
             .performClick()
         assertTrue(darkSheet)
+    }
+
+    @Test
+    fun globalSettingsSheet_movableDoRevealsExtraSolfegeControls() {
+        var latestOptions = NoteNamingOptions()
+
+        composeRule.setContent {
+            var options by remember { mutableStateOf(NoteNamingOptions()) }
+            PianoTrainerTheme(themeMode = ThemeMode.DARK, themePalette = ThemePalette.SLATE) {
+                GlobalSettingsSheet(
+                    minHitVelocity = 1,
+                    durationTrackingEnabled = true,
+                    themeMode = ThemeMode.DARK,
+                    themePalette = ThemePalette.SLATE,
+                    darkSheetMusic = false,
+                    noteNamingOptions = options,
+                    onMinHitVelocityChange = {},
+                    onDurationTrackingChange = {},
+                    onThemeModeChange = {},
+                    onThemePaletteChange = {},
+                    onDarkSheetMusicChange = {},
+                    onNoteNamingOptionsChange = {
+                        options = it
+                        latestOptions = it
+                    },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Minor Key Tonic").assertDoesNotExist()
+        composeRule.onNodeWithText("Solfège Accidentals").assertDoesNotExist()
+
+        composeRule.onNodeWithText(NoteNamingScheme.MOVABLE_DO.label)
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(NoteNamingScheme.MOVABLE_DO, latestOptions.scheme)
+        composeRule.onNodeWithText("Minor Key Tonic").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Solfège Accidentals").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText(MovableDoMinorMode.DO_BASED.label)
+            .performScrollTo()
+            .performClick()
+        assertEquals(MovableDoMinorMode.DO_BASED, latestOptions.minorMode)
+
+        composeRule.onNodeWithText(SolfegeAccidentalStyle.CHROMATIC.label)
+            .performScrollTo()
+            .performClick()
+        assertEquals(SolfegeAccidentalStyle.CHROMATIC, latestOptions.accidentalStyle)
     }
 }

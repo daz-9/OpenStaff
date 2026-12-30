@@ -6,7 +6,7 @@ Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on *
 
 ---
 
-## Implemented Features (through `v0.9.5`)
+## Implemented Features (through `v0.10.0`)
 
 ### MIDI Transport, Input & Hardware
 - **BLE-MIDI & USB MIDI** (`MidiConnectionManager`) — in-app BLE-MIDI scanner/connector with auto-reconnect, USB MIDI hot-plug, Running Status, Note-On velocity `0` as Note-Off, CC 64 sustain pedal, system real-time filtering, raw MIDI debug log, and `fullUser` + `configChanges` orientation handling so rotating between landscape and portrait never drops BLE.
@@ -34,6 +34,7 @@ Non-gamified, Kotlin-first, MIDI-only (BLE-MIDI primary + USB MIDI), tested on *
 - **Sheet-Music Gestures** *(individually toggleable in Global Settings)* — **Single tap** = instant 0 ms jump to measure (or pick loop bars), **Two-finger tap** (fires on first finger lift) / **Long press empty paper** = in-window M3E **Quick Settings** overlay (GPU pop-in, 2×3 toggle grid, hand switch preserves play progress), **Long press note** = edit note fingering.
 - **Modular stereo offline synth & voice modal** (`SimplePianoSynth`, `SynthPlugin`, `FreeverbEffect`, `VoicePickerSheet`) — 6 pure-Kotlin stereo voices grouped by family (**Acoustic Piano:** `Salamander` default via `pfsynth`, `MDA Piano`; **Electric Piano:** `Rhodes EP` via `mda EPiano`, `DX7 FM EP`; **Organ:** `Pipe Organ`, `Tonewheel B3`), Freeverb room reverb toggle, one-tap chord audition, and Android **AudioFocus** handling (`AUDIOFOCUS_GAIN` / ducking / pause on loss).
 - **Pure Material 3 Expressive Chrome & Themes** (`AppTheme`, `GlobalSettingsSheet`) — every non-Canvas screen, sheet, dialog, and control uses `MaterialTheme.colorScheme` tokens (`Switch` + `SingleChoiceSegmentedButtonRow`) across `System` / `Dark` / `Light` modes, 5 M3E palettes (`Slate`, `Sage`, `Amber`, `Plum`, Android 12+ `Dynamic`), plus independent White/Dark Sheet Paper toggle.
+- **Note Naming & Solfège** (`NotationModel`, `GlobalSettingsSheet`) — `Anglo` (`C/D/E`), `Fixed Do`, and `Movable Do` (with M3E-animated **Minor Key Tonic** `La-based`/`Do-based` and **Solfège Accidentals** `# / b` vs `Di / Me` controls) applied consistently across practice readouts, chord detector, drill titles, insights, and coach.
 - **Gated CI & Side-by-Side Builds** — `verify` job runs 18 unit test suites, publishes a JUnit summary, uploads Debug & AndroidTest APKs, and updates the rolling `nightly` pre-release (`dev.daz.pianotrainer.debug`, `OpenStaff Debug`); `v*` tags run gated `release` (`:app:lintRelease`, signed R8 Release APK, `apksigner verify`, `SHA256SUMS.txt`, and GitHub Release).
 - **MIDI Recording & Takes** (`RecordingsSheet`) — record SMF Type 0 takes (`yyyy-MM-ddTHH-mm-ssZ_ScoreName.mid`), rename, export, delete, and preview with synced keyboard + Tablet/FP-10 audio.
 - **Live free-play chord & interval detector** (`ChordDetector` in `PracticeBottomReadout`) — quiet real-time readout with root-position tie-breaking and slash inversions.

@@ -14,6 +14,10 @@ on:
         default: true
         type: boolean
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -115,16 +119,24 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Verify versionName matches git tag
+      - name: Verify versionName matches git tag & changelog exists
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
           APP_VER="$(grep -oE 'versionName\s*=\s*"[^"]+"' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')"
-          echo "Tag version: $TAG_VER | app/build.gradle.kts versionName: $APP_VER"
+          APP_CODE="$(grep -oE 'versionCode\s*=\s*[0-9]+' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+)/\1/')"
+          echo "Tag version: $TAG_VER | app/build.gradle.kts versionName: $APP_VER (versionCode: $APP_CODE)"
           if [ "$TAG_VER" != "$APP_VER" ]; then
             echo "::error::Git tag '$GITHUB_REF_NAME' does not match versionName '$APP_VER' in app/build.gradle.kts"
             exit 1
           fi
+          CHANGELOG="fastlane/metadata/android/en-US/changelogs/${APP_CODE}.txt"
+          if [ ! -s "$CHANGELOG" ]; then
+            echo "::error::Missing or empty Fastlane changelog: $CHANGELOG"
+            exit 1
+          fi
+          echo "APP_VERSION_CODE=$APP_CODE" >> "$GITHUB_ENV"
+          echo "FASTLANE_CHANGELOG=$CHANGELOG" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -142,7 +154,7 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+          if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$RELEASE_STORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
             KS_PATH="$GITHUB_WORKSPACE/.ci-release.jks"
             echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$KS_PATH"
             {
@@ -152,6 +164,11 @@ jobs:
               echo "ANDROID_RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
             } >> "$GITHUB_ENV"
             keytool -list -v -keystore "$KS_PATH" -storepass "$RELEASE_STORE_PASSWORD" | grep -E "Alias name|SHA256:"
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Missing one or more ANDROID_RELEASE_* secrets required to sign tag release '$GITHUB_REF_NAME'."
+            exit 1
+          else
+            echo "::warning::ANDROID_RELEASE_* secrets not configured; falling back to debug signing for manual release build."
           fi
 
       - name: Run release lint & build Release APK (R8)
@@ -185,6 +202,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" "openstaff-${TAG}.apk" SHA256SUMS.txt \
-            --title "OpenStaff ${TAG}" \
-            --generate-notes
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "openstaff-${TAG}.apk" SHA256SUMS.txt --clobber
+          elif [ -n "${FASTLANE_CHANGELOG:-}" ] && [ -s "$FASTLANE_CHANGELOG" ]; then
+            gh release create "$TAG" "openstaff-${TAG}.apk" SHA256SUMS.txt \
+              --title "OpenStaff ${TAG}" \
+              --notes-file "$FASTLANE_CHANGELOG" \
+              --generate-notes
+          else
+            gh release create "$TAG" "openstaff-${TAG}.apk" SHA256SUMS.txt \
+              --title "OpenStaff ${TAG}" \
+              --generate-notes
+          fi
