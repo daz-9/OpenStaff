@@ -1,0 +1,5 @@
+- Added Material 3 Expressive motion animation to the Movable Do extra settings in Global Settings
+- Improved metronome click timing by mixing pre-rendered dry woodblock buffers into the active stereo synth loop with zero per-beat AudioTrack allocations
+- Fixed voice audition overlap/cancellation race when switching synth voices rapidly
+- Switched sheet-music border colors to Material 3 theme tokens and updated USB MIDI scanning to getDevicesForTransport on Android 13+
+- Expanded Compose UI androidTest coverage and hardened the GitHub Actions release pipeline
