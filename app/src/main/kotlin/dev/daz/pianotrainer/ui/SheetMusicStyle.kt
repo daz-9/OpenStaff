@@ -75,6 +75,8 @@ internal object Smufl {
     const val FLAT = "\uE260"
     const val NATURAL = "\uE261"
     const val SHARP = "\uE262"
+    const val ACC_PARENS_LEFT = "\uE26A"
+    const val ACC_PARENS_RIGHT = "\uE26B"
     const val REST_WHOLE = "\uE4E3"
     const val REST_HALF = "\uE4E4"
     const val REST_QUARTER = "\uE4E5"
