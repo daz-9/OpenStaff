@@ -175,9 +175,78 @@ class NotationModelTest {
         // Step 2: F4 shows natural cancel
         assertEquals(0, steps[2].notes[0].spelled.accidental)
         assertTrue(steps[2].notes[0].spelled.showAccidental)
-        // Step 3: new measure resets state, F#4 shows sharp again
+        // Step 3: new measure resets state, F#4 shows sharp again (not courtesy)
         assertEquals(1, steps[3].notes[0].spelled.accidental)
         assertTrue(steps[3].notes[0].spelled.showAccidental)
+        assertFalse(steps[3].notes[0].spelled.isCourtesy)
+    }
+
+    @Test
+    fun emitsCourtesyAccidentalInFollowingMeasureAfterAlteration() {
+        val notes = listOf(
+            NoteEvent(66, 80, 0L, 480L, 0.0, 500.0, 0, 0),      // F#4 bar 1 (altered vs C major)
+            NoteEvent(65, 80, 1920L, 480L, 2000.0, 500.0, 0, 0), // F4 bar 2 (returns to key sig -> courtesy ♮)
+            NoteEvent(65, 80, 2400L, 480L, 2500.0, 500.0, 0, 0), // F4 bar 2 repeat (suppress courtesy)
+            NoteEvent(66, 80, 3840L, 480L, 4000.0, 500.0, 0, 0), // F#4 bar 3 (normal sharp)
+            NoteEvent(65, 80, 7680L, 480L, 8000.0, 500.0, 0, 0), // F4 bar 5 (after skipped bar 4 -> no courtesy)
+        )
+        val score = Score(
+            title = "Courtesy Accidentals Test",
+            smfFormat = 1,
+            ticksPerQuarter = 480,
+            parts = listOf(ScorePart(0, "RH", setOf(0), false, notes, HandAssignment.RIGHT)),
+            tempoChanges = TempoMap.build(emptyList(), 480),
+            timeSignatures = listOf(TimeSigChange(0L, 4, 4)),
+            keySignatures = listOf(KeySigChange(0L, 0, false)),
+            totalTicks = 8160L,
+            durationMs = 8500.0,
+        )
+        val steps = NotationMapper.prepare(score).steps
+        assertEquals(5, steps.size)
+
+        // Bar 1 F#: real sharp
+        assertTrue(steps[0].notes[0].spelled.showAccidental)
+        assertFalse(steps[0].notes[0].spelled.isCourtesy)
+
+        // Bar 2 first F♮: courtesy natural
+        assertEquals(0, steps[1].notes[0].spelled.accidental)
+        assertTrue(steps[1].notes[0].spelled.showAccidental)
+        assertTrue(steps[1].notes[0].spelled.isCourtesy)
+
+        // Bar 2 second F♮: suppressed
+        assertFalse(steps[2].notes[0].spelled.showAccidental)
+        assertFalse(steps[2].notes[0].spelled.isCourtesy)
+
+        // Bar 3 F#: real sharp (not courtesy)
+        assertTrue(steps[3].notes[0].spelled.showAccidental)
+        assertFalse(steps[3].notes[0].spelled.isCourtesy)
+
+        // Bar 5 F♮ after empty bar 4: no courtesy
+        assertFalse(steps[4].notes[0].spelled.showAccidental)
+        assertFalse(steps[4].notes[0].spelled.isCourtesy)
+    }
+
+    @Test
+    fun suppressesCourtesyAccidentalWhenKeySignatureChanges() {
+        val notes = listOf(
+            NoteEvent(66, 80, 0L, 480L, 0.0, 500.0, 0, 0),      // F#4 bar 1 in C major
+            NoteEvent(65, 80, 1920L, 480L, 2000.0, 500.0, 0, 0), // F4 bar 2 in F major (key sig changed)
+        )
+        val score = Score(
+            title = "Key Change Courtesy Test",
+            smfFormat = 1,
+            ticksPerQuarter = 480,
+            parts = listOf(ScorePart(0, "RH", setOf(0), false, notes, HandAssignment.RIGHT)),
+            tempoChanges = TempoMap.build(emptyList(), 480),
+            timeSignatures = listOf(TimeSigChange(0L, 4, 4)),
+            keySignatures = listOf(KeySigChange(0L, 0, false), KeySigChange(1920L, -1, false)),
+            totalTicks = 2400L,
+            durationMs = 2500.0,
+        )
+        val steps = NotationMapper.prepare(score).steps
+        assertEquals(2, steps.size)
+        assertFalse(steps[1].notes[0].spelled.showAccidental)
+        assertFalse(steps[1].notes[0].spelled.isCourtesy)
     }
 
     @Test

@@ -49,6 +49,7 @@ data class SpelledPitch(
     val diatonicIndex: Int,
     val accidental: Int,
     val showAccidental: Boolean,
+    val isCourtesy: Boolean = false,
 )
 
 /**
@@ -624,15 +625,30 @@ object NotationMapper {
             .toSortedMap()
 
         // Track active accidentals per (clef, diatonicIndex) inside each measure so
-        // natural signs (♮) and repeat-accidental suppressions follow real engraving rules.
+        // natural signs (♮), repeat-accidental suppressions, and next-bar courtesy
+        // accidentals follow real engraving rules.
         var activeMeasureNum = -1
+        var activeKeySigSharpsFlats = score.initialKeySignature.sharpsFlats
         val measureAccidentals = HashMap<Pair<StaffClef, Int>, Int>()
+        var previousMeasureAccidentals: Map<Pair<StaffClef, Int>, Int> = emptyMap()
+        var previousKeySigSharpsFlats = score.initialKeySignature.sharpsFlats
 
         val steps = grouped.entries.mapIndexed { index, (tick, notesAtTick) ->
             val keySig = score.keySignatures.lastOrNull { it.tick <= tick } ?: score.initialKeySignature
             val measure = measures.lastOrNull { it.startTick <= tick } ?: measures.first()
             if (measure.number != activeMeasureNum) {
+                previousMeasureAccidentals = if (
+                    activeMeasureNum >= 0 &&
+                    measure.number == activeMeasureNum + 1 &&
+                    activeKeySigSharpsFlats == keySig.sharpsFlats
+                ) {
+                    measureAccidentals.toMap()
+                } else {
+                    emptyMap()
+                }
+                previousKeySigSharpsFlats = activeKeySigSharpsFlats
                 activeMeasureNum = measure.number
+                activeKeySigSharpsFlats = keySig.sharpsFlats
                 measureAccidentals.clear()
             }
             val beatLength = tpq.toDouble() * (4.0 / measure.timeSig.denominator.coerceAtLeast(1))
@@ -645,9 +661,17 @@ object NotationMapper {
                     val base = spellPitch(event.pitch, keySig.sharpsFlats)
                     val key = clef to base.diatonicIndex
                     val diatonicLetter = ((base.diatonicIndex % 7) + 7) % 7
-                    val expectedAcc = measureAccidentals[key]
-                        ?: keySignatureAccidental(diatonicLetter, keySig.sharpsFlats)
-                    val showAcc = base.accidental != expectedAcc
+                    val keyAcc = keySignatureAccidental(diatonicLetter, keySig.sharpsFlats)
+                    val inMeasureAcc = measureAccidentals[key]
+                    val expectedAcc = inMeasureAcc ?: keyAcc
+                    val needsRealAcc = base.accidental != expectedAcc
+                    val isCourtesy = !needsRealAcc &&
+                        inMeasureAcc == null &&
+                        previousKeySigSharpsFlats == keySig.sharpsFlats &&
+                        previousMeasureAccidentals[key]?.let { prevAcc ->
+                            prevAcc != keyAcc && prevAcc != base.accidental
+                        } == true
+                    val showAcc = needsRealAcc || isCourtesy
                     if (showAcc) {
                         measureAccidentals[key] = base.accidental
                     }
@@ -655,7 +679,7 @@ object NotationMapper {
                         event = event,
                         hand = hand,
                         clef = clef,
-                        spelled = base.copy(showAccidental = showAcc),
+                        spelled = base.copy(showAccidental = showAcc, isCourtesy = isCourtesy),
                     )
                 }
 

@@ -952,16 +952,29 @@ private fun GrandStaffSystemRow(
                     }
 
                     if (note.spelled.showAccidental) {
-                        accidentalPaint.textSize = if (hasBravura) staffSpacing * 3.7f else staffSpacing * 1.7f
+                        val isCourtesy = note.spelled.isCourtesy
+                        accidentalPaint.textSize = when {
+                            hasBravura && isCourtesy -> staffSpacing * 3.35f
+                            hasBravura -> staffSpacing * 3.7f
+                            isCourtesy -> staffSpacing * 1.45f
+                            else -> staffSpacing * 1.7f
+                        }
                         accidentalPaint.color = color.toArgb()
-                        val sym = when {
+                        val rawSym = when {
                             note.spelled.accidental > 0 -> sharpGlyph
                             note.spelled.accidental < 0 -> flatGlyph
                             else -> naturalGlyph
                         }
+                        val sym = if (isCourtesy) {
+                            if (hasBravura) "${Smufl.ACC_PARENS_LEFT}$rawSym${Smufl.ACC_PARENS_RIGHT}"
+                            else "($rawSym)"
+                        } else {
+                            rawSym
+                        }
                         val ayOff = if (hasBravura) 0f else staffSpacing * 0.5f
                         val accCol = accidentalColByNote[note.clef to drawDiatonic] ?: 0
-                        val accX = minOf(x, noteX) - noteRx * 1.95f - accCol * (staffSpacing * 0.95f)
+                        val courtesyOffset = if (isCourtesy) staffSpacing * 0.35f else 0f
+                        val accX = minOf(x, noteX) - noteRx * 1.95f - courtesyOffset - accCol * (staffSpacing * 0.95f)
                         drawContext.canvas.nativeCanvas.drawText(sym, accX, y + ayOff, accidentalPaint)
                     }
 
