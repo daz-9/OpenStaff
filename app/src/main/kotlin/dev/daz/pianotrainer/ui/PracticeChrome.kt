@@ -622,9 +622,9 @@ internal fun PracticeBottomReadout(
     sharpsFlats: Int = 0,
     isMinor: Boolean = false,
     noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
+    showAllNoteLabels: Boolean = false,
+    onToggleShowAllNoteLabels: (() -> Unit)? = null,
 ) {
-    var answerHidden by remember { mutableStateOf(false) }
-    val showAnswerButton = snapshot.expectedPitches.isNotEmpty()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -632,10 +632,10 @@ internal fun PracticeBottomReadout(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val expectedText = when {
-            snapshot.expectedPitches.isEmpty() -> "Complete"
-            answerHidden -> "Expected: •••"
-            else -> "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
+        val expectedText = if (snapshot.expectedPitches.isEmpty()) {
+            "Complete"
+        } else {
+            "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
                 NotationMapper.formatNoteName(it, sharpsFlats, isMinor, noteNamingOptions)
             }
         }
@@ -662,15 +662,15 @@ internal fun PracticeBottomReadout(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.primary,
             )
-            if (showAnswerButton) {
+            if (onToggleShowAllNoteLabels != null) {
                 Text(
-                    text = if (answerHidden) "Show answer" else "Hide",
+                    text = if (showAllNoteLabels) "Hide answers" else "Show answers",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (showAllNoteLabels) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { answerHidden = !answerHidden }
+                        .clickable(onClick = onToggleShowAllNoteLabels)
                         .padding(horizontal = 6.dp, vertical = 1.dp),
                 )
             }
