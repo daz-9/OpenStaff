@@ -109,6 +109,13 @@ internal data class CurveAnchor(
     val slurEnd: Boolean,
 )
 
+internal data class SystemNoteAnchor(
+    val clef: StaffClef,
+    val pitch: Int,
+    val x: Float,
+    val y: Float,
+)
+
 internal data class StemAnchor(
     val stepIndex: Int,
     val clef: StaffClef,

@@ -478,6 +478,7 @@ internal fun DrawScope.drawBeamGroups(
             }
 
             val secOffset = if (groupUp) beamThickness * 1.65f else -beamThickness * 1.65f
+            val hookLen = (staffSpacing * 0.9f).coerceAtLeast(8f)
             for (idx in 0 until sorted.lastIndex) {
                 val a = sorted[idx]
                 val b = sorted[idx + 1]
@@ -490,12 +491,30 @@ internal fun DrawScope.drawBeamGroups(
                     )
                 }
             }
+            // Draw short inward broken/hook beams for isolated 16th notes (e.g., dotted-8th + 16th).
+            for (idx in sorted.indices) {
+                val a = sorted[idx]
+                if (a.duration != NoteVisualDuration.SIXTEENTH) continue
+                val leftIs16 = idx > 0 && sorted[idx - 1].duration == NoteVisualDuration.SIXTEENTH
+                val rightIs16 = idx < sorted.lastIndex && sorted[idx + 1].duration == NoteVisualDuration.SIXTEENTH
+                if (!leftIs16 && !rightIs16) {
+                    val dir = if (idx == 0) 1f else -1f
+                    val endX = a.stemX + dir * hookLen
+                    drawLine(
+                        beamColor,
+                        Offset(a.stemX, beamYAt(a.stemX) + secOffset),
+                        Offset(endX, beamYAt(endX) + secOffset),
+                        strokeWidth = beamThickness * 0.85f,
+                    )
+                }
+            }
         }
     }
 }
 
 internal fun DrawScope.drawTiesAndSlurs(
     systemCurves: List<CurveAnchor>,
+    systemNotes: List<SystemNoteAnchor>,
     noteRx: Float,
     noteRy: Float,
     staffSpacing: Float,
@@ -503,20 +522,27 @@ internal fun DrawScope.drawTiesAndSlurs(
 ) {
     for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
         val curves = systemCurves.filter { it.clef == clef }.sortedBy { it.x }
+        val notes = systemNotes.filter { it.clef == clef }.sortedBy { it.x }
         var activeSlurStart: CurveAnchor? = null
         for (c in curves) {
             if (c.tieStart) {
                 val dir = if (c.above) -1f else 1f
+                // Connect directly to the next note with the same (clef, pitch) in this system;
+                // fall back to a graceful outgoing half-tie stub if it wraps to the next system.
+                val target = notes.firstOrNull { it.pitch == c.pitch && it.x > c.x + noteRx * 0.5f }
+                val startX = c.x + noteRx * 0.9f
+                val endX = target?.let { (it.x - noteRx * 0.9f).coerceAtLeast(startX + staffSpacing * 0.6f) }
+                    ?: (c.x + staffSpacing * 2.1f)
+                val startY = c.y + dir * noteRy * 0.9f
+                val endY = (target?.y ?: c.y) + dir * noteRy * 0.9f
+                val span = (endX - startX).coerceAtLeast(1f)
+                val tieBow = (staffSpacing * 0.9f + span * 0.04f).coerceIn(staffSpacing * 0.85f, staffSpacing * 1.9f)
+                val midY = (if (c.above) minOf(startY, endY) else maxOf(startY, endY)) + dir * tieBow
                 val arc = Path().apply {
-                    moveTo(c.x + noteRx * 0.9f, c.y + dir * noteRy * 0.9f)
-                    quadraticTo(
-                        c.x + staffSpacing * 1.4f,
-                        c.y + dir * staffSpacing * 1.35f,
-                        c.x + staffSpacing * 2.1f,
-                        c.y + dir * noteRy * 0.9f,
-                    )
+                    moveTo(startX, startY)
+                    quadraticTo((startX + endX) * 0.5f, midY, endX, endY)
                 }
-                drawPath(arc, color = palette.ink.copy(alpha = 0.72f), style = SlurStroke)
+                drawPath(arc, color = palette.ink.copy(alpha = 0.78f), style = SlurStroke)
             }
             if (c.slurStart) {
                 activeSlurStart = c
@@ -525,11 +551,20 @@ internal fun DrawScope.drawTiesAndSlurs(
                 val s = activeSlurStart
                 val dir = if (s.above) -1f else 1f
                 val midX = (s.x + c.x) / 2f
-                val bow = (staffSpacing * 1.85f + (c.x - s.x) * 0.04f).coerceAtMost(staffSpacing * 3.2f)
-                val midY = minOf(s.y, c.y) * (if (s.above) 1f else 0f) + maxOf(s.y, c.y) * (if (s.above) 0f else 1f) + dir * bow
+                val startY = s.y + dir * staffSpacing * 0.65f
+                val endY = c.y + dir * staffSpacing * 0.65f
+                // Lift slur control point to clear intermediate noteheads inside the slur span.
+                val interiorNotes = notes.filter { it.x > s.x + noteRx && it.x < c.x - noteRx }
+                val obstacleY = if (s.above) {
+                    minOf(startY, endY, interiorNotes.minOfOrNull { it.y - staffSpacing * 0.9f } ?: Float.POSITIVE_INFINITY)
+                } else {
+                    maxOf(startY, endY, interiorNotes.maxOfOrNull { it.y + staffSpacing * 0.9f } ?: Float.NEGATIVE_INFINITY)
+                }
+                val bow = (staffSpacing * 1.55f + (c.x - s.x) * 0.035f).coerceAtMost(staffSpacing * 3.1f)
+                val midY = obstacleY + dir * bow
                 val arc = Path().apply {
-                    moveTo(s.x, s.y + dir * staffSpacing * 0.65f)
-                    quadraticTo(midX, midY, c.x, c.y + dir * staffSpacing * 0.65f)
+                    moveTo(s.x, startY)
+                    quadraticTo(midX, midY, c.x, endY)
                 }
                 drawPath(arc, color = palette.ink.copy(alpha = 0.75f), style = TieStroke)
                 activeSlurStart = null

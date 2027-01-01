@@ -793,6 +793,7 @@ private fun GrandStaffSystemRow(
         var prevKeySig = sysKeySig
         var prevTimeSig = sysTimeSig
         val systemCurves = mutableListOf<CurveAnchor>()
+        val systemNotes = mutableListOf<SystemNoteAnchor>()
         val sharpGlyph = if (hasBravura) Smufl.SHARP else "♯"
         val flatGlyph = if (hasBravura) Smufl.FLAT else "♭"
         val naturalGlyph = if (hasBravura) Smufl.NATURAL else "♮"
@@ -912,22 +913,18 @@ private fun GrandStaffSystemRow(
                     drawGraceNotes(graceNotesHere, x, trebleShift, bassShift, staffSpacing, noteRx, noteRy, stemHeight, palette, ::yForDiatonic)
                 }
 
-                // Stagger accidentals within a chord when two notes are within 4 diatonic steps vertically.
+                // Stagger accidentals within a chord using asymmetric glyph bounds
+                // (flats extend upward more than downward; sharps/naturals extend both ways).
                 val accidentalColByNote = HashMap<Pair<StaffClef, Int>, Int>()
                 for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
                     val shift = if (clef == StaffClef.TREBLE) trebleShift else bassShift
-                    val accDiatonics = step.notes
+                    val accNotes = step.notes
                         .filter { it.clef == clef && it.spelled.showAccidental }
-                        .map { it.spelled.diatonicIndex + shift }
-                        .distinct()
-                        .sortedDescending()
-                    val placed = mutableListOf<Pair<Int, Int>>() // (diatonic, col)
-                    for (d in accDiatonics) {
-                        var col = 0
-                        while (placed.any { (pd, pc) -> pc == col && kotlin.math.abs(pd - d) <= 4 }) {
-                            col++
-                        }
-                        placed.add(d to col)
+                        .map { (it.spelled.diatonicIndex + shift) to it.spelled.accidental }
+                        .distinctBy { it.first }
+                        .sortedByDescending { it.first }
+                    val colMap = computeAccidentalColumns(accNotes)
+                    for ((d, col) in colMap) {
                         accidentalColByNote[clef to d] = col
                     }
                 }
@@ -939,6 +936,7 @@ private fun GrandStaffSystemRow(
                     val noteOffsetUnits = noteOffsetsByClef[note.clef]?.get(drawDiatonic) ?: 0f
                     val noteX = x + noteOffsetUnits * noteRx * 1.85f
                     noteHitTargets.add(NoteHitTarget(note.event, Offset(noteX, y), radius = staffSpacing * 2.2f))
+                    systemNotes.add(SystemNoteAnchor(note.clef, note.event.pitch, noteX, y))
                     val color = when {
                         isCompleted -> palette.noteCompleted
                         isActive && note.event.pitch in activeMatchedPitches -> palette.noteCorrect
@@ -1081,7 +1079,7 @@ private fun GrandStaffSystemRow(
             drawBeamGroups(beamAnchors, stemHeight, staffSpacing, activeIdx, isScoreComplete, palette, labelPaint)
         }
 
-        drawTiesAndSlurs(systemCurves, noteRx, noteRy, staffSpacing, palette)
+        drawTiesAndSlurs(systemCurves, systemNotes, noteRx, noteRy, staffSpacing, palette)
 
         // Instant touch-down measure highlight (frame-1 feedback before finger-up)
         val pressedBar = pressedMeasure
@@ -1197,10 +1195,10 @@ internal fun computeMeasureStepXs(
     }
 
     val baseMinGap = minOf(staffSpacing * 2.0f, usableW / n.toFloat())
-    val accExtraGap = staffSpacing * 0.9f
+    val accColStep = staffSpacing * 0.92f
     for (i in 1 until n) {
-        val hasAcc = measureSteps[i].notes.any { it.spelled.showAccidental }
-        val neededGap = if (hasAcc) baseMinGap + accExtraGap else baseMinGap
+        val accCols = estimateStepAccidentalColumns(measureSteps[i])
+        val neededGap = baseMinGap + accCols * accColStep
         if (xs[i] - xs[i - 1] < neededGap) {
             xs[i] = xs[i - 1] + neededGap
         }
@@ -1218,6 +1216,48 @@ internal fun computeMeasureStepXs(
         }
     }
     return xs
+}
+
+/**
+ * Packs accidentals into right-to-left staggered columns using asymmetric vertical glyph bounds
+ * (flats extend mainly upward; sharps/naturals extend both up and down).
+ * Returns a map from diatonicIndex to 0-based column index (0 = closest to the notehead).
+ */
+internal fun computeAccidentalColumns(accNotesDescending: List<Pair<Int, Int>>): Map<Int, Int> {
+    if (accNotesDescending.isEmpty()) return emptyMap()
+    val placed = mutableListOf<Triple<Int, Int, Int>>() // (bottomExtent, topExtent, col)
+    val result = HashMap<Int, Int>(accNotesDescending.size)
+    for ((d, acc) in accNotesDescending) {
+        val (down, up) = when {
+            acc < 0 -> 1 to 3 // Flat extends further upward than downward
+            else -> 2 to 2    // Sharp / natural symmetric
+        }
+        val dBot = d - down
+        val dTop = d + up
+        var col = 0
+        while (placed.any { (pBot, pTop, pc) -> pc == col && dBot <= pTop && dTop >= pBot }) {
+            col++
+        }
+        placed.add(Triple(dBot, dTop, col))
+        result[d] = col
+    }
+    return result
+}
+
+internal fun estimateStepAccidentalColumns(step: PracticeStep): Int {
+    var maxCols = 0
+    for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
+        val accNotes = step.notes
+            .filter { it.clef == clef && it.spelled.showAccidental }
+            .map { it.spelled.diatonicIndex to it.spelled.accidental }
+            .distinctBy { it.first }
+            .sortedByDescending { it.first }
+        if (accNotes.isNotEmpty()) {
+            val cols = (computeAccidentalColumns(accNotes).values.maxOrNull() ?: 0) + 1
+            if (cols > maxCols) maxCols = cols
+        }
+    }
+    return maxCols
 }
 
 /**

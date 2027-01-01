@@ -100,4 +100,32 @@ class EngravingLayoutTest {
         // F4 (diatonic 31) sits in treble bottom space -> centered at noteY.
         assertEquals(100f, augmentationDotY(100f, 31, StaffClef.TREBLE, voice = 1, staffSpacing), 0.01f)
     }
+
+    @Test
+    fun accidentalColumnsStaggerOverlappingAccidentalsAndReserveMoreGap() {
+        // Close triad of flats (G4b, E4b, D4b -> diatonics 32, 30, 29 descending) should stagger across >= 2 cols.
+        val cols = computeAccidentalColumns(listOf(32 to -1, 30 to -1, 29 to -1))
+        assertEquals(0, cols[32])
+        assertTrue("Expected overlapping flats to stagger into col >= 1, got $cols", (cols[30] ?: 0) >= 1)
+        assertTrue("Expected at least 2 columns for tight cluster, got $cols", cols.values.toSet().size >= 2)
+
+        // Compare two steps: single-accidental vs 2-column accidental cluster should reserve wider gap.
+        val singleAccStep = dummyStep(1, 480L, showAcc = true)
+        val clusterAccStep = PracticeStep(
+            index = 1,
+            startTick = 480L,
+            measureNumber = 1,
+            beatInMeasure = 2.0,
+            notes = listOf(
+                StaffNote(NoteEvent(63, 80, 480L, 240L, 0.0, 250.0, 0, 0), HandAssignment.RIGHT, StaffClef.TREBLE, SpelledPitch(30, -1, true)),
+                StaffNote(NoteEvent(66, 80, 480L, 240L, 0.0, 250.0, 0, 0), HandAssignment.RIGHT, StaffClef.TREBLE, SpelledPitch(32, -1, true)),
+            ),
+        )
+        val xsSingle = computeMeasureStepXs(listOf(dummyStep(0, 0L), singleAccStep), 0L, 960L, 0f, 0f, 120f, 12f)
+        val xsCluster = computeMeasureStepXs(listOf(dummyStep(0, 0L), clusterAccStep), 0L, 960L, 0f, 0f, 120f, 12f)
+        assertTrue(
+            "Expected multi-column accidental chord to get wider clearance (${xsCluster[1] - xsCluster[0]} vs ${xsSingle[1] - xsSingle[0]})",
+            (xsCluster[1] - xsCluster[0]) > (xsSingle[1] - xsSingle[0]),
+        )
+    }
 }
