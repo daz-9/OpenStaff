@@ -1,6 +1,7 @@
 package dev.daz.pianotrainer.ui
 
 import android.graphics.Paint
+import kotlin.math.pow
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1177,16 +1178,15 @@ internal fun computeMeasureStepXs(
     // Nonlinear optical spacing weights (duration^0.62) give fast notes breathing room
     // without stretching whole/half notes across the entire measure.
     val safeLen = mLengthTicks.coerceAtLeast(1L).toDouble()
-    val leadWeight = kotlin.math.pow(
-        ((measureSteps[0].startTick - mStartTick).coerceAtLeast(0L).toDouble() / safeLen).coerceAtLeast(0.0),
-        0.62,
-    )
+    val leadWeight = ((measureSteps[0].startTick - mStartTick).coerceAtLeast(0L).toDouble() / safeLen)
+        .coerceAtLeast(0.0)
+        .pow(0.62)
     val gapWeights = DoubleArray(n - 1) { i ->
         val dt = (measureSteps[i + 1].startTick - measureSteps[i].startTick).coerceAtLeast(1L).toDouble()
-        kotlin.math.pow(dt / safeLen, 0.62)
+        (dt / safeLen).pow(0.62)
     }
     val tailDt = (mStartTick + mLengthTicks - measureSteps.last().startTick).coerceAtLeast(1L).toDouble()
-    val tailWeight = kotlin.math.pow(tailDt / safeLen, 0.62)
+    val tailWeight = (tailDt / safeLen).pow(0.62)
     val totalWeight = (leadWeight + gapWeights.sum() + tailWeight).coerceAtLeast(1e-6)
 
     val xs = FloatArray(n)
