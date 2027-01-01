@@ -15,6 +15,14 @@ enum class SightReadingLevel(
     LEVEL_2("Lv 2", "Up to 1 #/b · half/quarter · thirds", maxSharpsFlats = 1, maxDegreeStep = 2, allowEighths = false, allowDotted = false, defaultBpm = 72),
     LEVEL_3("Lv 3", "Up to 2 #/b · paired 8ths · fourths", maxSharpsFlats = 2, maxDegreeStep = 3, allowEighths = true, allowDotted = false, defaultBpm = 76),
     LEVEL_4("Lv 4", "Up to 4 #/b · 8ths & dotted · sixths", maxSharpsFlats = 4, maxDegreeStep = 5, allowEighths = true, allowDotted = true, defaultBpm = 80),
+    ;
+
+    fun subtitleFor(options: NoteNamingOptions): String {
+        if (this == LEVEL_1 && options.scheme == NoteNamingScheme.FIXED_DO) {
+            return "Do major · whole/half/quarter · steps"
+        }
+        return subtitle
+    }
 }
 
 data class SightReadingConfig(

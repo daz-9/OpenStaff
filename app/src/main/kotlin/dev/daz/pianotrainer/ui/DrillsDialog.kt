@@ -115,7 +115,7 @@ fun DrillsDialog(
                             }
                         }
                         Text(
-                            text = sightLevel.subtitle,
+                            text = sightLevel.subtitleFor(noteNamingOptions),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
