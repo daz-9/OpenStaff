@@ -981,7 +981,18 @@ private fun GrandStaffSystemRow(
                     drawNotehead(Offset(noteX, y), if (shape.isHollow) noteRx * 1.08f else noteRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
 
                     if (shape.dotted) {
-                        drawCircle(color, radius = (staffSpacing * 0.16f).coerceAtLeast(2.5f), center = Offset(maxOf(x, noteX) + noteRx * 1.75f, y - staffSpacing * 0.15f))
+                        val dotY = augmentationDotY(
+                            noteY = y,
+                            drawDiatonic = drawDiatonic,
+                            clef = note.clef,
+                            voice = note.event.voice,
+                            staffSpacing = staffSpacing,
+                        )
+                        drawCircle(
+                            color,
+                            radius = (staffSpacing * 0.16f).coerceAtLeast(2.5f),
+                            center = Offset(maxOf(x, noteX) + noteRx * 1.75f, dotY),
+                        )
                     }
 
                     val stemUp = if (hasMultiVoiceByClef[note.clef] == true) {
@@ -1142,7 +1153,8 @@ internal fun packMeasuresIntoSystems(
 }
 
 /**
- * Computes horizontal X positions for steps inside a measure, reserving extra left clearance before
+ * Computes horizontal X positions for steps inside a measure using Gourlay-style nonlinear
+ * "optical" duration spacing (`duration^0.62`), while reserving extra left clearance before
  * steps carrying accidentals so sharp/flat/natural signs never collide with the previous notehead.
  */
 internal fun computeMeasureStepXs(
@@ -1155,12 +1167,34 @@ internal fun computeMeasureStepXs(
     staffSpacing: Float,
 ): FloatArray {
     val n = measureSteps.size
-    val xs = FloatArray(n) { i ->
-        val frac = ((measureSteps[i].startTick - mStartTick).toDouble() / mLengthTicks.toDouble())
+    if (n == 0) return FloatArray(0)
+    if (n == 1) {
+        val frac = ((measureSteps[0].startTick - mStartTick).toDouble() / mLengthTicks.coerceAtLeast(1L).toDouble())
             .toFloat().coerceIn(0f, 1f)
-        noteAreaStart + leftPad + frac * usableW
+        return floatArrayOf(noteAreaStart + leftPad + frac * usableW)
     }
-    if (n <= 1) return xs
+
+    // Nonlinear optical spacing weights (duration^0.62) give fast notes breathing room
+    // without stretching whole/half notes across the entire measure.
+    val safeLen = mLengthTicks.coerceAtLeast(1L).toDouble()
+    val leadWeight = kotlin.math.pow(
+        ((measureSteps[0].startTick - mStartTick).coerceAtLeast(0L).toDouble() / safeLen).coerceAtLeast(0.0),
+        0.62,
+    )
+    val gapWeights = DoubleArray(n - 1) { i ->
+        val dt = (measureSteps[i + 1].startTick - measureSteps[i].startTick).coerceAtLeast(1L).toDouble()
+        kotlin.math.pow(dt / safeLen, 0.62)
+    }
+    val tailDt = (mStartTick + mLengthTicks - measureSteps.last().startTick).coerceAtLeast(1L).toDouble()
+    val tailWeight = kotlin.math.pow(tailDt / safeLen, 0.62)
+    val totalWeight = (leadWeight + gapWeights.sum() + tailWeight).coerceAtLeast(1e-6)
+
+    val xs = FloatArray(n)
+    var accW = leadWeight
+    for (i in 0 until n) {
+        xs[i] = noteAreaStart + leftPad + (accW / totalWeight).toFloat() * usableW
+        if (i < n - 1) accW += gapWeights[i]
+    }
 
     val baseMinGap = minOf(staffSpacing * 2.0f, usableW / n.toFloat())
     val accExtraGap = staffSpacing * 0.9f
@@ -1184,6 +1218,27 @@ internal fun computeMeasureStepXs(
         }
     }
     return xs
+}
+
+/**
+ * Places an augmentation dot centered in its staff space. When the notehead sits directly on a
+ * staff/ledger line, nudges the dot into the adjacent upper space (or lower space for voice 2).
+ */
+internal fun augmentationDotY(
+    noteY: Float,
+    drawDiatonic: Int,
+    clef: StaffClef,
+    voice: Int,
+    staffSpacing: Float,
+): Float {
+    val refLine = if (clef == StaffClef.TREBLE) 30 else 18 // E4 (treble bottom) / G2 (bass bottom)
+    val isOnLine = ((drawDiatonic - refLine) % 2) == 0
+    if (!isOnLine) return noteY
+    return if (voice == 2) {
+        noteY + staffSpacing * 0.5f
+    } else {
+        noteY - staffSpacing * 0.5f
+    }
 }
 
 /**

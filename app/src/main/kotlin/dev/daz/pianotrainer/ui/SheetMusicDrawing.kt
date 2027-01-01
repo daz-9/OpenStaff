@@ -348,6 +348,79 @@ internal fun DrawScope.drawStepArticulationsAndOrnaments(
     }
 }
 
+/**
+ * Computes engraved beam slope and starting beam Y using Behind Bars / Verovio rules:
+ * - Repeated, equal-endpoint, or concave/oscillating contours stay flat (slope = 0).
+ * - Total rise/drop is clamped to <= 1 staff space and slope magnitude <= 0.20.
+ * - Guarantees every stem in the group clears at least 78% of [stemHeight].
+ */
+internal fun computeBeamSlopeAndBaseY(
+    xs: FloatArray,
+    noteYs: FloatArray,
+    groupUp: Boolean,
+    stemHeight: Float,
+    staffSpacing: Float,
+): Pair<Float, Float> {
+    val n = xs.size
+    if (n <= 1) {
+        val base = if (n == 1) {
+            if (groupUp) noteYs[0] - stemHeight else noteYs[0] + stemHeight
+        } else 0f
+        return base to 0f
+    }
+
+    val firstX = xs[0]
+    val lastX = xs[n - 1]
+    val dx = (lastX - firstX).coerceAtLeast(1f)
+    val firstY = noteYs[0]
+    val lastY = noteYs[n - 1]
+
+    val hasConcaveMiddle = if (n >= 3) {
+        val minEnd = minOf(firstY, lastY)
+        val maxEnd = maxOf(firstY, lastY)
+        var extreme = false
+        for (i in 1 until n - 1) {
+            if (noteYs[i] < minEnd - 0.5f || noteYs[i] > maxEnd + 0.5f) {
+                extreme = true
+                break
+            }
+        }
+        extreme
+    } else false
+
+    val slope = if (kotlin.math.abs(lastY - firstY) < 0.5f || hasConcaveMiddle) {
+        0f
+    } else {
+        val rawSlope = (lastY - firstY) / dx
+        val maxDeltaYSlope = staffSpacing / dx
+        val limit = minOf(0.20f, maxDeltaYSlope)
+        rawSlope.coerceIn(-limit, limit)
+    }
+
+    // Anchor beam so every stem in the group meets the minimum comfortable height.
+    val minStem = stemHeight * 0.78f
+    var baseY = if (groupUp) {
+        // Beam sits above noteheads (smaller Y): ensure baseY + (xi - firstX)*slope <= noteYs[i] - minStem
+        var best = Float.POSITIVE_INFINITY
+        for (i in 0 until n) {
+            val required = noteYs[i] - minStem - (xs[i] - firstX) * slope
+            if (required < best) best = required
+        }
+        val anchorIdeal = noteYs.minOrNull()!! - stemHeight
+        minOf(best, anchorIdeal)
+    } else {
+        // Beam sits below noteheads (larger Y): ensure baseY + (xi - firstX)*slope >= noteYs[i] + minStem
+        var best = Float.NEGATIVE_INFINITY
+        for (i in 0 until n) {
+            val required = noteYs[i] + minStem - (xs[i] - firstX) * slope
+            if (required > best) best = required
+        }
+        val anchorIdeal = noteYs.maxOrNull()!! + stemHeight
+        maxOf(best, anchorIdeal)
+    }
+    return baseY to slope
+}
+
 internal fun DrawScope.drawBeamGroups(
     beamAnchors: List<StemAnchor>,
     stemHeight: Float,
@@ -373,9 +446,13 @@ internal fun DrawScope.drawBeamGroups(
             val groupUp = sorted.count { it.stemUp } >= (sorted.size + 1) / 2
             val first = sorted.first()
             val last = sorted.last()
-            val beamYStart = if (groupUp) sorted.minOf { it.noteY } - stemHeight else sorted.maxOf { it.noteY } + stemHeight
-            val rawSlope = (last.noteY - first.noteY) / (last.x - first.x).coerceAtLeast(1f)
-            val slope = rawSlope.coerceIn(-0.22f, 0.22f)
+            val (beamYStart, slope) = computeBeamSlopeAndBaseY(
+                xs = FloatArray(sorted.size) { sorted[it].x },
+                noteYs = FloatArray(sorted.size) { sorted[it].noteY },
+                groupUp = groupUp,
+                stemHeight = stemHeight,
+                staffSpacing = staffSpacing,
+            )
             val beamThickness = (staffSpacing * 0.34f).coerceIn(4f, 7f)
             val beamColor = when {
                 sorted.any { it.stepIndex == activeIdx && !isComplete } -> palette.noteExpected
