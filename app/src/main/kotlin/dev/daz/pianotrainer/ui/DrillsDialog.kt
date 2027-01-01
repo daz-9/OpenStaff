@@ -14,6 +14,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,20 +32,34 @@ import dev.daz.pianotrainer.score.DrillGenerator
 import dev.daz.pianotrainer.score.DrillHands
 import dev.daz.pianotrainer.score.DrillMode
 import dev.daz.pianotrainer.score.DrillPattern
+import dev.daz.pianotrainer.score.NoteNamingOptions
+import dev.daz.pianotrainer.score.NoteNamingScheme
 import dev.daz.pianotrainer.score.Score
+import dev.daz.pianotrainer.score.SightReadingConfig
+import dev.daz.pianotrainer.score.SightReadingGenerator
+import dev.daz.pianotrainer.score.SightReadingLevel
+
+private enum class DrillDialogTab(val label: String) {
+    SCALES("Scales & Chords"),
+    SIGHT_READING("Sight Reading"),
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DrillsDialog(
-    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
+    noteNamingOptions: NoteNamingOptions = NoteNamingOptions(),
     onStartDrill: (Score) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var activeTab by remember { mutableStateOf(DrillDialogTab.SCALES) }
     var rootPc by remember { mutableStateOf(0) }
     var mode by remember { mutableStateOf(DrillMode.MAJOR) }
     var pattern by remember { mutableStateOf(DrillPattern.SCALE) }
     var octaves by remember { mutableStateOf(1) }
     var hands by remember { mutableStateOf(DrillHands.BOTH) }
+    var sightLevel by remember { mutableStateOf(SightReadingLevel.LEVEL_1) }
+    var sightBars by remember { mutableStateOf(8) }
+    var sightHands by remember { mutableStateOf(DrillHands.RIGHT) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -51,7 +68,7 @@ fun DrillsDialog(
         textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Text(
-                text = "Scales, Arpeggios & Chords",
+                text = if (activeTab == DrillDialogTab.SCALES) "Scales, Arpeggios & Chords" else "Sight Reading & Solfège",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -63,6 +80,84 @@ fun DrillsDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val tabs = DrillDialogTab.entries
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    tabs.forEachIndexed { idx, tab ->
+                        SegmentedButton(
+                            selected = activeTab == tab,
+                            onClick = { activeTab = tab },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+
+                if (activeTab == DrillDialogTab.SIGHT_READING) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Level", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            SightReadingLevel.entries.forEach { lvl ->
+                                FilterChip(
+                                    selected = sightLevel == lvl,
+                                    onClick = { sightLevel = lvl },
+                                    shape = RoundedCornerShape(14.dp),
+                                    label = { Text(lvl.shortLabel) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = sightLevel.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Bars", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(4, 8, 16).forEach { b ->
+                                    FilterChip(
+                                        selected = sightBars == b,
+                                        onClick = { sightBars = b },
+                                        shape = RoundedCornerShape(14.dp),
+                                        label = { Text("$b") },
+                                    )
+                                }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Hands", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                DrillHands.entries.forEach { h ->
+                                    FilterChip(
+                                        selected = sightHands == h,
+                                        onClick = { sightHands = h },
+                                        shape = RoundedCornerShape(14.dp),
+                                        label = { Text(h.label) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    val namingLabel = when (noteNamingOptions.scheme) {
+                        NoteNamingScheme.ANGLO -> "Letter (C / D / E)"
+                        NoteNamingScheme.FIXED_DO -> "Fixed Do (Do = C)"
+                        NoteNamingScheme.MOVABLE_DO -> "Movable Do (${noteNamingOptions.minorMode.label}, ${noteNamingOptions.accidentalStyle.label})"
+                    }
+                    Text(
+                        text = "Note naming: $namingLabel (change in Global Settings)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Root", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     FlowRow(
@@ -151,29 +246,41 @@ fun DrillsDialog(
                         }
                     }
                 }
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    val drillScore = DrillGenerator.build(
-                        config = DrillConfig(
-                            rootPitchClass = rootPc,
-                            mode = mode,
-                            pattern = pattern,
-                            octaves = octaves,
-                            hands = hands,
-                        ),
-                        noteNamingOptions = noteNamingOptions,
-                    )
-                    onStartDrill(drillScore)
+                    val generatedScore = if (activeTab == DrillDialogTab.SIGHT_READING) {
+                        SightReadingGenerator.build(
+                            config = SightReadingConfig(
+                                level = sightLevel,
+                                hands = sightHands,
+                                bars = sightBars,
+                            ),
+                            noteNamingOptions = noteNamingOptions,
+                        )
+                    } else {
+                        DrillGenerator.build(
+                            config = DrillConfig(
+                                rootPitchClass = rootPc,
+                                mode = mode,
+                                pattern = pattern,
+                                octaves = octaves,
+                                hands = hands,
+                            ),
+                            noteNamingOptions = noteNamingOptions,
+                        )
+                    }
+                    onStartDrill(generatedScore)
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
             ) {
-                Text("Start Drill")
+                Text(if (activeTab == DrillDialogTab.SIGHT_READING) "Generate" else "Start Drill")
             }
         },
         dismissButton = {
