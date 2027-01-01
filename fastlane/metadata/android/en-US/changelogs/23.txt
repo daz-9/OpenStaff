@@ -1,0 +1,7 @@
+- Added parenthesized courtesy accidentals in the measure following mid-measure sharps, flats, or naturals
+- Switched horizontal note spacing to a nonlinear optical duration^0.62 curve for cleaner 8th/16th-note readability
+- Improved beam engraving: flat oscillating contours, clamped slopes (<= 1 staff space), minimum stem clearance, and broken 16th-note hook beams
+- Nudged augmentation dots off staff/ledger lines into adjacent spaces
+- Connected ties note-to-note (with outgoing wrap stubs) and lifted slur curves to clear interior noteheads
+- Upgraded accidental staggering with asymmetric glyph bounds and multi-column horizontal clearance
+- Fixed hollow half-note stem attachment so stems meet the outer oval edge cleanly
