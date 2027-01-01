@@ -1065,17 +1065,17 @@ private fun GrandStaffSystemRow(
                 if (showNoteLabels) {
                     val trebleLabelNotes = step.notes.filter { it.clef == StaffClef.TREBLE }.sortedByDescending { it.event.pitch }
                     val bassLabelNotes = step.notes.filter { it.clef == StaffClef.BASS }.sortedBy { it.event.pitch }
-                    fingeringPaint.textSize = (staffSpacing * 1.05f).coerceIn(13f, 19f)
+                    fingeringPaint.textSize = (staffSpacing * 1.0f).coerceIn(11f, 24f)
                     fingeringPaint.color = when {
                         isActive -> palette.noteExpected.toArgb()
                         isCompleted -> palette.noteCompleted.toArgb()
                         else -> palette.label.toArgb()
                     }
                     val trebleLabelTopNoteY = trebleLabelNotes.firstOrNull()?.let { yForDiatonic(it.spelled.diatonicIndex + trebleShift, StaffClef.TREBLE) } ?: trebleTopY
-                    val trebleLabelBaseY = minOf(
+                    val trebleLabelBaseY = (minOf(
                         trebleTopY - staffSpacing * 0.75f,
                         trebleLabelTopNoteY - staffSpacing * 1.15f,
-                    ) - trebleFingerings.size * (staffSpacing * 1.15f)
+                    ) - trebleFingerings.size * (staffSpacing * 1.15f)).coerceAtLeast(staffSpacing * 1.1f)
                     trebleLabelNotes.forEachIndexed { lIdx, ln ->
                         val name = NotationMapper.formatNoteName(
                             ln.event.pitch,
@@ -1083,13 +1083,19 @@ private fun GrandStaffSystemRow(
                             mKeySig.isMinor,
                             noteNamingOptions,
                         ).trimEnd { it.isDigit() || it == '-' }
-                        drawContext.canvas.nativeCanvas.drawText(name, x, trebleLabelBaseY - lIdx * (staffSpacing * 1.1f), fingeringPaint)
+                        drawContext.canvas.nativeCanvas.drawText(
+                            name,
+                            x,
+                            (trebleLabelBaseY - lIdx * (staffSpacing * 1.1f)).coerceAtLeast(staffSpacing * 1.0f),
+                            fingeringPaint,
+                        )
                     }
                     val bassLabelBottomNoteY = bassLabelNotes.firstOrNull()?.let { yForDiatonic(it.spelled.diatonicIndex + bassShift, StaffClef.BASS) } ?: (bassTopY + staffHeight)
                     val bassLabelBaseY = maxOf(
                         bassTopY + staffHeight + staffSpacing * 1.55f,
                         bassLabelBottomNoteY + staffSpacing * 1.95f,
                     ) + bassFingerings.size * (staffSpacing * 1.15f)
+                    val maxBassLabelY = size.height - staffSpacing * 0.35f
                     bassLabelNotes.forEachIndexed { lIdx, ln ->
                         val name = NotationMapper.formatNoteName(
                             ln.event.pitch,
@@ -1097,7 +1103,12 @@ private fun GrandStaffSystemRow(
                             mKeySig.isMinor,
                             noteNamingOptions,
                         ).trimEnd { it.isDigit() || it == '-' }
-                        drawContext.canvas.nativeCanvas.drawText(name, x, bassLabelBaseY + lIdx * (staffSpacing * 1.1f), fingeringPaint)
+                        drawContext.canvas.nativeCanvas.drawText(
+                            name,
+                            x,
+                            (bassLabelBaseY + lIdx * (staffSpacing * 1.1f)).coerceAtMost(maxBassLabelY),
+                            fingeringPaint,
+                        )
                     }
                 }
 

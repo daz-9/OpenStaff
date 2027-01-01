@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.daz.pianotrainer.score.DrillConfig
 import dev.daz.pianotrainer.score.DrillGenerator
@@ -88,7 +89,13 @@ fun DrillsDialog(
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
                             shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabs.size),
-                            label = { Text(tab.label) },
+                            label = {
+                                Text(
+                                    text = tab.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
                         )
                     }
                 }
@@ -175,7 +182,10 @@ fun DrillsDialog(
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Bars", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -273,7 +283,10 @@ fun DrillsDialog(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     if (pattern != DrillPattern.TRIADS) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Octaves", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
