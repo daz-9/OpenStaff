@@ -1,0 +1,4 @@
+- Added progressive Sight Reading & Solfege generator tab in Drills (Levels 1-4 scaling keys, rhythms, and intervals)
+- Added Key signature selector chip row (Random or circle-of-fifths keys) with Fixed Do labels and Level 1 subtitle support
+- Added Show answers / Hide answers toggle beside Expected readout to reveal note/solfege labels across the entire sheet for piano-free practice
+- Improved DPI and aspect-ratio resilience in DrillsDialog (FlowRow wrapping, single-line segmented tab labels) and revealed sheet note labels
