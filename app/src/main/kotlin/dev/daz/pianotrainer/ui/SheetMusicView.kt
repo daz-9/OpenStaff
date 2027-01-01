@@ -1,6 +1,7 @@
 package dev.daz.pianotrainer.ui
 
 import android.graphics.Paint
+import kotlin.math.pow
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -792,6 +793,7 @@ private fun GrandStaffSystemRow(
         var prevKeySig = sysKeySig
         var prevTimeSig = sysTimeSig
         val systemCurves = mutableListOf<CurveAnchor>()
+        val systemNotes = mutableListOf<SystemNoteAnchor>()
         val sharpGlyph = if (hasBravura) Smufl.SHARP else "♯"
         val flatGlyph = if (hasBravura) Smufl.FLAT else "♭"
         val naturalGlyph = if (hasBravura) Smufl.NATURAL else "♮"
@@ -911,22 +913,18 @@ private fun GrandStaffSystemRow(
                     drawGraceNotes(graceNotesHere, x, trebleShift, bassShift, staffSpacing, noteRx, noteRy, stemHeight, palette, ::yForDiatonic)
                 }
 
-                // Stagger accidentals within a chord when two notes are within 4 diatonic steps vertically.
+                // Stagger accidentals within a chord using asymmetric glyph bounds
+                // (flats extend upward more than downward; sharps/naturals extend both ways).
                 val accidentalColByNote = HashMap<Pair<StaffClef, Int>, Int>()
                 for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
                     val shift = if (clef == StaffClef.TREBLE) trebleShift else bassShift
-                    val accDiatonics = step.notes
+                    val accNotes = step.notes
                         .filter { it.clef == clef && it.spelled.showAccidental }
-                        .map { it.spelled.diatonicIndex + shift }
-                        .distinct()
-                        .sortedDescending()
-                    val placed = mutableListOf<Pair<Int, Int>>() // (diatonic, col)
-                    for (d in accDiatonics) {
-                        var col = 0
-                        while (placed.any { (pd, pc) -> pc == col && kotlin.math.abs(pd - d) <= 4 }) {
-                            col++
-                        }
-                        placed.add(d to col)
+                        .map { (it.spelled.diatonicIndex + shift) to it.spelled.accidental }
+                        .distinctBy { it.first }
+                        .sortedByDescending { it.first }
+                    val colMap = computeAccidentalColumns(accNotes)
+                    for ((d, col) in colMap) {
                         accidentalColByNote[clef to d] = col
                     }
                 }
@@ -938,6 +936,7 @@ private fun GrandStaffSystemRow(
                     val noteOffsetUnits = noteOffsetsByClef[note.clef]?.get(drawDiatonic) ?: 0f
                     val noteX = x + noteOffsetUnits * noteRx * 1.85f
                     noteHitTargets.add(NoteHitTarget(note.event, Offset(noteX, y), radius = staffSpacing * 2.2f))
+                    systemNotes.add(SystemNoteAnchor(note.clef, note.event.pitch, noteX, y))
                     val color = when {
                         isCompleted -> palette.noteCompleted
                         isActive && note.event.pitch in activeMatchedPitches -> palette.noteCorrect
@@ -978,10 +977,22 @@ private fun GrandStaffSystemRow(
                         drawContext.canvas.nativeCanvas.drawText(sym, accX, y + ayOff, accidentalPaint)
                     }
 
-                    drawNotehead(Offset(noteX, y), if (shape.isHollow) noteRx * 1.08f else noteRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
+                    val headRx = if (shape.isHollow) noteRx * 1.08f else noteRx
+                    drawNotehead(Offset(noteX, y), headRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
 
                     if (shape.dotted) {
-                        drawCircle(color, radius = (staffSpacing * 0.16f).coerceAtLeast(2.5f), center = Offset(maxOf(x, noteX) + noteRx * 1.75f, y - staffSpacing * 0.15f))
+                        val dotY = augmentationDotY(
+                            noteY = y,
+                            drawDiatonic = drawDiatonic,
+                            clef = note.clef,
+                            voice = note.event.voice,
+                            staffSpacing = staffSpacing,
+                        )
+                        drawCircle(
+                            color,
+                            radius = (staffSpacing * 0.16f).coerceAtLeast(2.5f),
+                            center = Offset(maxOf(x, noteX) + noteRx * 1.75f, dotY),
+                        )
                     }
 
                     val stemUp = if (hasMultiVoiceByClef[note.clef] == true) {
@@ -995,12 +1006,18 @@ private fun GrandStaffSystemRow(
                     }
 
                     if (shape.hasStem) {
-                        val stemX = if (stemUp) x + noteRx - 1.2f else x - noteRx + 1.2f
+                        val stemOffsetX = if (shape.isHollow) headRx * 0.96f else noteRx - 1.2f
+                        val stemX = if (stemUp) x + stemOffsetX else x - stemOffsetX
+                        val stemStartY = if (shape.isHollow) {
+                            if (stemUp) y - noteRy * 0.25f else y + noteRy * 0.25f
+                        } else {
+                            y
+                        }
                         if (shape.duration == NoteVisualDuration.EIGHTH || shape.duration == NoteVisualDuration.SIXTEENTH) {
                             shortNotesByClef.getOrPut(note.clef) { mutableListOf() }
-                                .add(StemAnchor(stepPos, note.clef, x, stemX, y, stemUp, beatBucket, shape.duration, color, shape.triplet))
+                                .add(StemAnchor(stepPos, note.clef, x, stemX, stemStartY, stemUp, beatBucket, shape.duration, color, shape.triplet))
                         } else {
-                            drawLine(color, Offset(stemX, y), Offset(stemX, if (stemUp) y - stemHeight else y + stemHeight), strokeWidth = 2.3f)
+                            drawLine(color, Offset(stemX, stemStartY), Offset(stemX, if (stemUp) y - stemHeight else y + stemHeight), strokeWidth = 2.3f)
                         }
                     }
                 }
@@ -1069,7 +1086,7 @@ private fun GrandStaffSystemRow(
             drawBeamGroups(beamAnchors, stemHeight, staffSpacing, activeIdx, isScoreComplete, palette, labelPaint)
         }
 
-        drawTiesAndSlurs(systemCurves, noteRx, noteRy, staffSpacing, palette)
+        drawTiesAndSlurs(systemCurves, systemNotes, noteRx, noteRy, staffSpacing, palette)
 
         // Instant touch-down measure highlight (frame-1 feedback before finger-up)
         val pressedBar = pressedMeasure
@@ -1142,7 +1159,8 @@ internal fun packMeasuresIntoSystems(
 }
 
 /**
- * Computes horizontal X positions for steps inside a measure, reserving extra left clearance before
+ * Computes horizontal X positions for steps inside a measure using Gourlay-style nonlinear
+ * "optical" duration spacing (`duration^0.62`), while reserving extra left clearance before
  * steps carrying accidentals so sharp/flat/natural signs never collide with the previous notehead.
  */
 internal fun computeMeasureStepXs(
@@ -1155,18 +1173,39 @@ internal fun computeMeasureStepXs(
     staffSpacing: Float,
 ): FloatArray {
     val n = measureSteps.size
-    val xs = FloatArray(n) { i ->
-        val frac = ((measureSteps[i].startTick - mStartTick).toDouble() / mLengthTicks.toDouble())
+    if (n == 0) return FloatArray(0)
+    if (n == 1) {
+        val frac = ((measureSteps[0].startTick - mStartTick).toDouble() / mLengthTicks.coerceAtLeast(1L).toDouble())
             .toFloat().coerceIn(0f, 1f)
-        noteAreaStart + leftPad + frac * usableW
+        return floatArrayOf(noteAreaStart + leftPad + frac * usableW)
     }
-    if (n <= 1) return xs
+
+    // Nonlinear optical spacing weights (duration^0.62) give fast notes breathing room
+    // without stretching whole/half notes across the entire measure.
+    val safeLen = mLengthTicks.coerceAtLeast(1L).toDouble()
+    val leadWeight = ((measureSteps[0].startTick - mStartTick).coerceAtLeast(0L).toDouble() / safeLen)
+        .coerceAtLeast(0.0)
+        .pow(0.62)
+    val gapWeights = DoubleArray(n - 1) { i ->
+        val dt = (measureSteps[i + 1].startTick - measureSteps[i].startTick).coerceAtLeast(1L).toDouble()
+        (dt / safeLen).pow(0.62)
+    }
+    val tailDt = (mStartTick + mLengthTicks - measureSteps.last().startTick).coerceAtLeast(1L).toDouble()
+    val tailWeight = (tailDt / safeLen).pow(0.62)
+    val totalWeight = (leadWeight + gapWeights.sum() + tailWeight).coerceAtLeast(1e-6)
+
+    val xs = FloatArray(n)
+    var accW = leadWeight
+    for (i in 0 until n) {
+        xs[i] = noteAreaStart + leftPad + (accW / totalWeight).toFloat() * usableW
+        if (i < n - 1) accW += gapWeights[i]
+    }
 
     val baseMinGap = minOf(staffSpacing * 2.0f, usableW / n.toFloat())
-    val accExtraGap = staffSpacing * 0.9f
+    val accColStep = staffSpacing * 0.92f
     for (i in 1 until n) {
-        val hasAcc = measureSteps[i].notes.any { it.spelled.showAccidental }
-        val neededGap = if (hasAcc) baseMinGap + accExtraGap else baseMinGap
+        val accCols = estimateStepAccidentalColumns(measureSteps[i])
+        val neededGap = baseMinGap + accCols * accColStep
         if (xs[i] - xs[i - 1] < neededGap) {
             xs[i] = xs[i - 1] + neededGap
         }
@@ -1184,6 +1223,69 @@ internal fun computeMeasureStepXs(
         }
     }
     return xs
+}
+
+/**
+ * Packs accidentals into right-to-left staggered columns using asymmetric vertical glyph bounds
+ * (flats extend mainly upward; sharps/naturals extend both up and down).
+ * Returns a map from diatonicIndex to 0-based column index (0 = closest to the notehead).
+ */
+internal fun computeAccidentalColumns(accNotesDescending: List<Pair<Int, Int>>): Map<Int, Int> {
+    if (accNotesDescending.isEmpty()) return emptyMap()
+    val placed = mutableListOf<Triple<Int, Int, Int>>() // (bottomExtent, topExtent, col)
+    val result = HashMap<Int, Int>(accNotesDescending.size)
+    for ((d, acc) in accNotesDescending) {
+        val (down, up) = when {
+            acc < 0 -> 1 to 3 // Flat extends further upward than downward
+            else -> 2 to 2    // Sharp / natural symmetric
+        }
+        val dBot = d - down
+        val dTop = d + up
+        var col = 0
+        while (placed.any { (pBot, pTop, pc) -> pc == col && dBot <= pTop && dTop >= pBot }) {
+            col++
+        }
+        placed.add(Triple(dBot, dTop, col))
+        result[d] = col
+    }
+    return result
+}
+
+internal fun estimateStepAccidentalColumns(step: PracticeStep): Int {
+    var maxCols = 0
+    for (clef in listOf(StaffClef.TREBLE, StaffClef.BASS)) {
+        val accNotes = step.notes
+            .filter { it.clef == clef && it.spelled.showAccidental }
+            .map { it.spelled.diatonicIndex to it.spelled.accidental }
+            .distinctBy { it.first }
+            .sortedByDescending { it.first }
+        if (accNotes.isNotEmpty()) {
+            val cols = (computeAccidentalColumns(accNotes).values.maxOrNull() ?: 0) + 1
+            if (cols > maxCols) maxCols = cols
+        }
+    }
+    return maxCols
+}
+
+/**
+ * Places an augmentation dot centered in its staff space. When the notehead sits directly on a
+ * staff/ledger line, nudges the dot into the adjacent upper space (or lower space for voice 2).
+ */
+internal fun augmentationDotY(
+    noteY: Float,
+    drawDiatonic: Int,
+    clef: StaffClef,
+    voice: Int,
+    staffSpacing: Float,
+): Float {
+    val refLine = if (clef == StaffClef.TREBLE) 30 else 18 // E4 (treble bottom) / G2 (bass bottom)
+    val isOnLine = ((drawDiatonic - refLine) % 2) == 0
+    if (!isOnLine) return noteY
+    return if (voice == 2) {
+        noteY + staffSpacing * 0.5f
+    } else {
+        noteY - staffSpacing * 0.5f
+    }
 }
 
 /**
