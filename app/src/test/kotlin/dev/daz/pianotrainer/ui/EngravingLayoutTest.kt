@@ -121,8 +121,8 @@ class EngravingLayoutTest {
                 StaffNote(NoteEvent(66, 80, 480L, 240L, 0.0, 250.0, 0, 0), HandAssignment.RIGHT, StaffClef.TREBLE, SpelledPitch(32, -1, true)),
             ),
         )
-        val xsSingle = computeMeasureStepXs(listOf(dummyStep(0, 0L), singleAccStep), 0L, 960L, 0f, 0f, 120f, 12f)
-        val xsCluster = computeMeasureStepXs(listOf(dummyStep(0, 0L), clusterAccStep), 0L, 960L, 0f, 0f, 120f, 12f)
+        val xsSingle = computeMeasureStepXs(listOf(dummyStep(0, 0L), singleAccStep), 0L, 960L, 0f, 0f, 80f, 12f)
+        val xsCluster = computeMeasureStepXs(listOf(dummyStep(0, 0L), clusterAccStep), 0L, 960L, 0f, 0f, 80f, 12f)
         assertTrue(
             "Expected multi-column accidental chord to get wider clearance (${xsCluster[1] - xsCluster[0]} vs ${xsSingle[1] - xsSingle[0]})",
             (xsCluster[1] - xsCluster[0]) > (xsSingle[1] - xsSingle[0]),
