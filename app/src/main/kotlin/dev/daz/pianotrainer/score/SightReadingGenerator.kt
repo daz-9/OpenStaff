@@ -175,8 +175,8 @@ object SightReadingGenerator {
                         val delta = rng.nextInt(-level.maxDegreeStep, level.maxDegreeStep + 1)
                         val candidate = currentDegree + delta
                         if (candidate in minDegree..maxDegree) candidate else currentDegree - delta
-                    }.coerceIn(minDegree, maxDegree)
-                }
+                    }
+                }.coerceIn(minDegree, maxDegree)
 
                 val tick = barStart + tickInBar
                 val pitch = degreeToMidi(tonicPitch, currentDegree)
