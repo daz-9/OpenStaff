@@ -623,6 +623,8 @@ internal fun PracticeBottomReadout(
     isMinor: Boolean = false,
     noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
 ) {
+    var answerHidden by remember { mutableStateOf(false) }
+    val showAnswerButton = snapshot.expectedPitches.isNotEmpty()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -630,10 +632,10 @@ internal fun PracticeBottomReadout(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val expectedText = if (snapshot.expectedPitches.isEmpty()) {
-            "Complete"
-        } else {
-            "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
+        val expectedText = when {
+            snapshot.expectedPitches.isEmpty() -> "Complete"
+            answerHidden -> "Expected: •••"
+            else -> "Expected: " + snapshot.expectedPitches.sorted().joinToString(" ") {
                 NotationMapper.formatNoteName(it, sharpsFlats, isMinor, noteNamingOptions)
             }
         }
@@ -660,6 +662,18 @@ internal fun PracticeBottomReadout(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.primary,
             )
+            if (showAnswerButton) {
+                Text(
+                    text = if (answerHidden) "Show answer" else "Hide",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { answerHidden = !answerHidden }
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
             if (wrongText.isNotEmpty()) {
                 Text(
                     text = wrongText.trimStart(' ', '·'),
