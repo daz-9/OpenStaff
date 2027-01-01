@@ -83,6 +83,8 @@ fun SheetMusicView(
     twoFingerQuickSettingsEnabled: Boolean = true,
     longPressQuickSettingsEnabled: Boolean = true,
     longPressFingeringEnabled: Boolean = true,
+    showNoteLabels: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
 ) {
     val palette = if (darkSheet) DarkSheetPalette else LightSheetPalette
     if (steps.isEmpty()) {
@@ -319,6 +321,8 @@ fun SheetMusicView(
                 onOpenQuickSettings = onOpenQuickSettings,
                 longPressQuickSettingsEnabled = longPressQuickSettingsEnabled,
                 longPressFingeringEnabled = longPressFingeringEnabled,
+                showNoteLabels = showNoteLabels,
+                noteNamingOptions = noteNamingOptions,
                 labelPaint = labelPaint,
                 timeSigPaint = timeSigPaint,
                 musicPaint = musicPaint,
@@ -397,6 +401,8 @@ private fun GrandStaffSystemRow(
     onOpenQuickSettings: (() -> Unit)?,
     longPressQuickSettingsEnabled: Boolean = true,
     longPressFingeringEnabled: Boolean = true,
+    showNoteLabels: Boolean = false,
+    noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
     labelPaint: Paint,
     timeSigPaint: Paint,
     musicPaint: Paint,
@@ -1053,6 +1059,57 @@ private fun GrandStaffSystemRow(
                 val bassBaseY = maxOf(bassTopY + staffHeight + staffSpacing * 1.45f, bassBottomNoteY + staffSpacing * 1.85f)
                 bassFingerings.forEachIndexed { fIdx, fn ->
                     drawContext.canvas.nativeCanvas.drawText(fn.event.fingering.toString(), x, bassBaseY + fIdx * (staffSpacing * 1.1f), fingeringPaint)
+                }
+
+                // Optional revealed note/solfège labels for every note (piano-free reading mode).
+                if (showNoteLabels) {
+                    val trebleLabelNotes = step.notes.filter { it.clef == StaffClef.TREBLE }.sortedByDescending { it.event.pitch }
+                    val bassLabelNotes = step.notes.filter { it.clef == StaffClef.BASS }.sortedBy { it.event.pitch }
+                    fingeringPaint.textSize = (staffSpacing * 1.0f).coerceIn(11f, 24f)
+                    fingeringPaint.color = when {
+                        isActive -> palette.noteExpected.toArgb()
+                        isCompleted -> palette.noteCompleted.toArgb()
+                        else -> palette.label.toArgb()
+                    }
+                    val trebleLabelTopNoteY = trebleLabelNotes.firstOrNull()?.let { yForDiatonic(it.spelled.diatonicIndex + trebleShift, StaffClef.TREBLE) } ?: trebleTopY
+                    val trebleLabelBaseY = (minOf(
+                        trebleTopY - staffSpacing * 0.75f,
+                        trebleLabelTopNoteY - staffSpacing * 1.15f,
+                    ) - trebleFingerings.size * (staffSpacing * 1.15f)).coerceAtLeast(staffSpacing * 1.1f)
+                    trebleLabelNotes.forEachIndexed { lIdx, ln ->
+                        val name = NotationMapper.formatNoteName(
+                            ln.event.pitch,
+                            mKeySig.sharpsFlats,
+                            mKeySig.isMinor,
+                            noteNamingOptions,
+                        ).trimEnd { it.isDigit() || it == '-' }
+                        drawContext.canvas.nativeCanvas.drawText(
+                            name,
+                            x,
+                            (trebleLabelBaseY - lIdx * (staffSpacing * 1.1f)).coerceAtLeast(staffSpacing * 1.0f),
+                            fingeringPaint,
+                        )
+                    }
+                    val bassLabelBottomNoteY = bassLabelNotes.firstOrNull()?.let { yForDiatonic(it.spelled.diatonicIndex + bassShift, StaffClef.BASS) } ?: (bassTopY + staffHeight)
+                    val bassLabelBaseY = maxOf(
+                        bassTopY + staffHeight + staffSpacing * 1.55f,
+                        bassLabelBottomNoteY + staffSpacing * 1.95f,
+                    ) + bassFingerings.size * (staffSpacing * 1.15f)
+                    val maxBassLabelY = size.height - staffSpacing * 0.35f
+                    bassLabelNotes.forEachIndexed { lIdx, ln ->
+                        val name = NotationMapper.formatNoteName(
+                            ln.event.pitch,
+                            mKeySig.sharpsFlats,
+                            mKeySig.isMinor,
+                            noteNamingOptions,
+                        ).trimEnd { it.isDigit() || it == '-' }
+                        drawContext.canvas.nativeCanvas.drawText(
+                            name,
+                            x,
+                            (bassLabelBaseY + lIdx * (staffSpacing * 1.1f)).coerceAtMost(maxBassLabelY),
+                            fingeringPaint,
+                        )
+                    }
                 }
 
                 // Wrong pressed keys as red ghost noteheads on the current step column

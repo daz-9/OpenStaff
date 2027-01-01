@@ -126,6 +126,7 @@ fun PracticeScreen(
     var sendToPiano by remember(scoreId) { mutableStateOf(false) }
     var metronomeClickEnabled by remember(scoreId) { mutableStateOf(false) }
     var beatPulseOn by remember { mutableStateOf(false) }
+    var showAllNoteLabels by remember(scoreId) { mutableStateOf(false) }
 
     val rhythmTracker = remember(scoreId) { RhythmTracker() }
     var rhythmSummary by remember(scoreId) { mutableStateOf(RhythmSummary()) }
@@ -645,6 +646,8 @@ fun PracticeScreen(
                 twoFingerQuickSettingsEnabled = twoFingerQuickSettingsEnabled,
                 longPressQuickSettingsEnabled = longPressQuickSettingsEnabled,
                 longPressFingeringEnabled = longPressFingeringEnabled,
+                showNoteLabels = showAllNoteLabels,
+                noteNamingOptions = noteNamingOptions,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -681,6 +684,8 @@ fun PracticeScreen(
                     sharpsFlats = activeKeySig.sharpsFlats,
                     isMinor = activeKeySig.isMinor,
                     noteNamingOptions = noteNamingOptions,
+                    showAllNoteLabels = showAllNoteLabels,
+                    onToggleShowAllNoteLabels = { showAllNoteLabels = !showAllNoteLabels },
                 )
             }
             AnimatedVisibility(
@@ -963,6 +968,8 @@ private fun PracticeLiveBottomDock(
     sharpsFlats: Int = 0,
     isMinor: Boolean = false,
     noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
+    showAllNoteLabels: Boolean = false,
+    onToggleShowAllNoteLabels: (() -> Unit)? = null,
 ) {
     val activeNotes by midiManager.activeNotes.collectAsState()
     val sustainPedal by midiManager.sustainPedal.collectAsState()
@@ -974,6 +981,8 @@ private fun PracticeLiveBottomDock(
             sharpsFlats = sharpsFlats,
             isMinor = isMinor,
             noteNamingOptions = noteNamingOptions,
+            showAllNoteLabels = showAllNoteLabels,
+            onToggleShowAllNoteLabels = onToggleShowAllNoteLabels,
         )
 
         PianoKeyboardView(

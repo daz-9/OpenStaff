@@ -622,6 +622,8 @@ internal fun PracticeBottomReadout(
     sharpsFlats: Int = 0,
     isMinor: Boolean = false,
     noteNamingOptions: dev.daz.pianotrainer.score.NoteNamingOptions = dev.daz.pianotrainer.score.NoteNamingOptions(),
+    showAllNoteLabels: Boolean = false,
+    onToggleShowAllNoteLabels: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -660,6 +662,18 @@ internal fun PracticeBottomReadout(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.primary,
             )
+            if (onToggleShowAllNoteLabels != null) {
+                Text(
+                    text = if (showAllNoteLabels) "Hide answers" else "Show answers",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = if (showAllNoteLabels) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onToggleShowAllNoteLabels)
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
             if (wrongText.isNotEmpty()) {
                 Text(
                     text = wrongText.trimStart(' ', '·'),
