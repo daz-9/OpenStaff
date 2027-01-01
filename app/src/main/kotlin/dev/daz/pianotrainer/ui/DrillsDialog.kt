@@ -60,6 +60,7 @@ fun DrillsDialog(
     var sightLevel by remember { mutableStateOf(SightReadingLevel.LEVEL_1) }
     var sightBars by remember { mutableStateOf(8) }
     var sightHands by remember { mutableStateOf(DrillHands.RIGHT) }
+    var sightKeySf by remember { mutableStateOf<Int?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -102,7 +103,12 @@ fun DrillsDialog(
                             SightReadingLevel.entries.forEach { lvl ->
                                 FilterChip(
                                     selected = sightLevel == lvl,
-                                    onClick = { sightLevel = lvl },
+                                    onClick = {
+                                        sightLevel = lvl
+                                        if (sightKeySf != null && kotlin.math.abs(sightKeySf!!) > lvl.maxSharpsFlats) {
+                                            sightKeySf = null
+                                        }
+                                    },
                                     shape = RoundedCornerShape(14.dp),
                                     label = { Text(lvl.shortLabel) },
                                 )
@@ -113,6 +119,60 @@ fun DrillsDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+
+                    if (sightLevel.maxSharpsFlats > 0) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Key", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            val keyChoices = listOf(
+                                0 to 0,   // C
+                                1 to 7,   // G
+                                -1 to 5,  // F
+                                2 to 2,   // D
+                                -2 to 10, // Bb
+                                3 to 9,   // A
+                                -3 to 3,  // Eb
+                                4 to 4,   // E
+                                -4 to 8,  // Ab
+                            ).filter { (sf, _) -> kotlin.math.abs(sf) <= sightLevel.maxSharpsFlats }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                FilterChip(
+                                    selected = sightKeySf == null,
+                                    onClick = { sightKeySf = null },
+                                    shape = RoundedCornerShape(14.dp),
+                                    label = { Text("Random") },
+                                )
+                                keyChoices.forEach { (sf, pc) ->
+                                    val label = if (noteNamingOptions.scheme == NoteNamingScheme.FIXED_DO) {
+                                        dev.daz.pianotrainer.score.NotationMapper
+                                            .formatNoteName(60 + pc, sf, false, noteNamingOptions)
+                                            .trimEnd { it.isDigit() || it == '-' }
+                                    } else {
+                                        when (sf) {
+                                            -4 -> "Ab"
+                                            -3 -> "Eb"
+                                            -2 -> "Bb"
+                                            -1 -> "F"
+                                            0 -> "C"
+                                            1 -> "G"
+                                            2 -> "D"
+                                            3 -> "A"
+                                            4 -> "E"
+                                            else -> "C"
+                                        }
+                                    }
+                                    FilterChip(
+                                        selected = sightKeySf == sf,
+                                        onClick = { sightKeySf = sf },
+                                        shape = RoundedCornerShape(14.dp),
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -258,6 +318,7 @@ fun DrillsDialog(
                                 level = sightLevel,
                                 hands = sightHands,
                                 bars = sightBars,
+                                keySharpsFlats = sightKeySf,
                             ),
                             noteNamingOptions = noteNamingOptions,
                         )
