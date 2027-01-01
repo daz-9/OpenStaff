@@ -977,7 +977,8 @@ private fun GrandStaffSystemRow(
                         drawContext.canvas.nativeCanvas.drawText(sym, accX, y + ayOff, accidentalPaint)
                     }
 
-                    drawNotehead(Offset(noteX, y), if (shape.isHollow) noteRx * 1.08f else noteRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
+                    val headRx = if (shape.isHollow) noteRx * 1.08f else noteRx
+                    drawNotehead(Offset(noteX, y), headRx, noteRy, color, palette.background, shape.isHollow, shape.hasStem)
 
                     if (shape.dotted) {
                         val dotY = augmentationDotY(
@@ -1005,12 +1006,18 @@ private fun GrandStaffSystemRow(
                     }
 
                     if (shape.hasStem) {
-                        val stemX = if (stemUp) x + noteRx - 1.2f else x - noteRx + 1.2f
+                        val stemOffsetX = if (shape.isHollow) headRx * 0.96f else noteRx - 1.2f
+                        val stemX = if (stemUp) x + stemOffsetX else x - stemOffsetX
+                        val stemStartY = if (shape.isHollow) {
+                            if (stemUp) y - noteRy * 0.25f else y + noteRy * 0.25f
+                        } else {
+                            y
+                        }
                         if (shape.duration == NoteVisualDuration.EIGHTH || shape.duration == NoteVisualDuration.SIXTEENTH) {
                             shortNotesByClef.getOrPut(note.clef) { mutableListOf() }
-                                .add(StemAnchor(stepPos, note.clef, x, stemX, y, stemUp, beatBucket, shape.duration, color, shape.triplet))
+                                .add(StemAnchor(stepPos, note.clef, x, stemX, stemStartY, stemUp, beatBucket, shape.duration, color, shape.triplet))
                         } else {
-                            drawLine(color, Offset(stemX, y), Offset(stemX, if (stemUp) y - stemHeight else y + stemHeight), strokeWidth = 2.3f)
+                            drawLine(color, Offset(stemX, stemStartY), Offset(stemX, if (stemUp) y - stemHeight else y + stemHeight), strokeWidth = 2.3f)
                         }
                     }
                 }
